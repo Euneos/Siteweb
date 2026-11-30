@@ -1,0 +1,64 @@
+---
+import WiseUpFollowUpForm from '../../components/WiseUpFollowUpForm.astro'
+import { modeApercu } from '../../lib/forms'
+import { publicFormsConfig } from '../../lib/public-forms'
+import { operationalHeaders } from '../../lib/operational-links'
+import { temoignagesPrompts, temoignagesQuestions, temoignagesVersion } from '../../lib/temoignages'
+
+export const prerender = false
+for (const [key, value] of Object.entries(operationalHeaders))
+  Astro.response.headers.set(key, value)
+let ready = true
+if (!modeApercu(Astro.request)) {
+  try {
+    const { db } = publicFormsConfig(Astro.locals)
+    await db.prepare('SELECT receipt FROM public_form_receipts LIMIT 1').bind().first()
+  } catch {
+    ready = false
+    Astro.response.status = 503
+  }
+}
+---
+
+<WiseUpFollowUpForm
+  formId="temoignages"
+  action="/api/questionnaires/temoignages"
+  version={temoignagesVersion}
+  questions={[...temoignagesQuestions, ...temoignagesPrompts]}
+  photo
+  ready={ready}
+>
+  <Fragment slot="introduction">
+    {
+      'En tant que membre de notre programme, vos témoignages sont précieux et peuvent contribuer à développer Euneos et ses actions à plus grande échelle.'
+    }{' '}<strong>Merci pour vos retours !</strong><br /><br />
+    Durée estimée : 5 mins
+  </Fragment>
+  <p slot="before-newsletter" class="cand__row cand__row--large cand__consent">
+    <label>
+      <input type="checkbox" name="anonymous" aria-describedby="temoignages-anonyme-aide" />
+      <span>Je souhaite que mes réponses restent anonymes.</span>
+    </label>
+    <small class="cand__aide" id="temoignages-anonyme-aide"
+      >Si vous cochez cette case, votre identité et votre photo seront exclues du témoignage
+      enregistré.</small
+    >
+  </p>
+  <Fragment slot="newsletter-notice">
+    Sauf opposition, votre adresse sera utilisée pour vous envoyer la newsletter Euneos. Vous
+    pourrez vous désabonner à tout moment.
+  </Fragment>
+</WiseUpFollowUpForm>
+<script src="../../scripts/temoignages.ts"></script>
+
+<style is:global>
+  #temoignages-form .cand__aide:has(+ .cand__consent) {
+    margin-top: 1lh;
+  }
+  #temoignages-form .cand__submit {
+    margin-block: 1lh;
+  }
+  #temoignages-form .cand__aide + .cand__consent {
+    margin-top: 0;
+  }
+</style>

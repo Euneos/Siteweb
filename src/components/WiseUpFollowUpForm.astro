@@ -8,8 +8,9 @@ interface Props {
   formId: string
   action: string
   version: string
-  subtitle: string
-  introduction: string
+  subtitle?: string
+  introduction?: string
+  photo?: boolean
   emphasizedPhrase?: string
   questions: readonly (Omit<PostformationQuestion, 'type' | 'choices' | 'other'> & {
     type: PostformationQuestion['type'] | 'choice'
@@ -18,17 +19,28 @@ interface Props {
   })[]
   ready: boolean
 }
-const { formId, action, version, subtitle, introduction, emphasizedPhrase, questions, ready } =
-  Astro.props
-const [introTiming, introPurpose] = introduction.split('\n\n')
+const {
+  formId,
+  action,
+  version,
+  subtitle,
+  introduction = '',
+  photo = false,
+  emphasizedPhrase,
+  questions,
+  ready,
+} = Astro.props
+const [introTiming, introPurpose = ''] = introduction.split('\n\n')
 const [introSummary, introFollowUp] = introPurpose.split('\n')
 const emphasisStart = emphasizedPhrase ? introSummary.indexOf(emphasizedPhrase) : -1
 const sections = [...new Set(questions.map((q) => q.section))]
 ---
 
 <Base
-  title={`Programme clé Euneos (WISE-UP) — ${subtitle}`}
-  description={subtitle}
+  title={subtitle
+    ? `Programme clé Euneos (WISE-UP) — ${subtitle}`
+    : 'Programme clé Euneos (WISE-UP)'}
+  description={subtitle ?? 'Questionnaire de témoignages WISE-UP'}
   noindex
   heroSurface="vert"
   heroFold="none"
@@ -36,26 +48,37 @@ const sections = [...new Set(questions.map((q) => q.section))]
   <section class="section cand survey">
     <div class="page">
       <Paper outline fold="none" class="cand__panel">
-        <h1>Programme clé Euneos (WISE-UP)<br />{subtitle}</h1>
-        <p class="cand__chapo wise-introduction">
-          {introTiming}<br /><br />{
-            emphasizedPhrase && emphasisStart >= 0 ? (
-              <>
-                {introSummary.slice(0, emphasisStart)}
-                <strong>{emphasizedPhrase}</strong>
-                {introSummary.slice(emphasisStart + emphasizedPhrase.length)}
-              </>
-            ) : (
-              <strong>{introSummary}</strong>
-            )
-          }{
-            introFollowUp && (
+        <h1>
+          Programme clé Euneos (WISE-UP){
+            subtitle && (
               <>
                 <br />
-                {introFollowUp}
+                {subtitle}
               </>
             )
           }
+        </h1>
+        <p class="cand__chapo wise-introduction">
+          <slot name="introduction"
+            >{introTiming}<br /><br />{
+              emphasizedPhrase && emphasisStart >= 0 ? (
+                <>
+                  {introSummary.slice(0, emphasisStart)}
+                  <strong>{emphasizedPhrase}</strong>
+                  {introSummary.slice(emphasisStart + emphasizedPhrase.length)}
+                </>
+              ) : (
+                <strong>{introSummary}</strong>
+              )
+            }{
+              introFollowUp && (
+                <>
+                  <br />
+                  {introFollowUp}
+                </>
+              )
+            }
+          </slot>
         </p>
         {
           !ready ? (
@@ -78,6 +101,7 @@ const sections = [...new Set(questions.map((q) => q.section))]
                 id={`${formId}-form`}
                 class="cand__form"
                 method="post"
+                enctype={photo ? 'multipart/form-data' : undefined}
                 action={action}
                 data-version={version}
               >
@@ -192,12 +216,33 @@ const sections = [...new Set(questions.map((q) => q.section))]
                           </div>
                         ),
                       )}
+                    {photo && index === 0 && (
+                      <div class="cand__row cand__row--large">
+                        <label for={`${formId}-photo`}>Ajouter une photo (facultatif)</label>
+                        <span class="champ">
+                          <input
+                            type="file"
+                            id={`${formId}-photo`}
+                            name="photo"
+                            accept="image/jpeg,image/png,image/webp"
+                            aria-describedby={`${formId}-photo-help`}
+                          />
+                        </span>
+                        <span class="cand__aide" id={`${formId}-photo-help`}>
+                          Une photo JPG, PNG ou WebP, 5 Mo maximum.
+                        </span>
+                      </div>
+                    )}
                   </Fragment>
                 ))}
+                <slot name="before-newsletter" />
                 <div class="cand__row--large">
                   <p class="cand__aide">
-                    Sauf opposition, votre adresse sera utilisée pour vous envoyer la newsletter
-                    Euneos destinée aux établissements. Vous pourrez vous désabonner à tout moment.
+                    <slot name="newsletter-notice">
+                      Sauf opposition, votre adresse sera utilisée pour vous envoyer la newsletter
+                      Euneos destinée aux établissements. Vous pourrez vous désabonner à tout
+                      moment.
+                    </slot>
                   </p>
                   <p class="cand__consent">
                     <label>

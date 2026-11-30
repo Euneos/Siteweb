@@ -20,6 +20,7 @@ const keys: Record<string, string> = {
   post_formation_adultes: 'post-formation', suivi_adultes_j45: 'suivi-j45',
   evaluation_fin_formation: 'evaluation-formation', bilan_etablissement: 'bilan-etablissement',
   bilan_formateur: 'bilan-formateur', accord_formateur: 'accord-formateur',
+  'sondage-annee2': 'sondage-annee2', temoignages: 'temoignages',
 }
 
 /** This overview makes read-only requests. Serialize them so opening the catalogue
@@ -69,10 +70,12 @@ export async function readResponseSources(token: string, table: string) {
 
 export function publicRespondent(row: Record<string, unknown>): { key: string; person: Respondent } {
   const source = JSON.parse(String(row.reponses))
-  const key = keys[source.kind]
+  const survey = source.version === 'sondage-annee2-v1'
+  const key = keys[survey ? 'sondage-annee2' : source.kind]
   if (!key) throw new Error('Unknown response kind')
-  const questionnaire = Array.isArray(source.answers)
-  const answers = questionnaire
+  const arrayAnswers = Array.isArray(source.answers)
+  const questionnaire = survey || source.kind === 'temoignages' || arrayAnswers
+  const answers = arrayAnswers
     ? Object.fromEntries(source.answers.map((a: { key: string; value: unknown }) => [a.key, a.value]))
     : source.answers
   const name = questionnaire

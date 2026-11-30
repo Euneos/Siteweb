@@ -312,6 +312,12 @@ if (app) {
           line.append(title, document.createTextNode(String(value)))
           details.append(line)
         }
+        if (typeof response.photo === 'string' && /^[a-f0-9]{64}\.(jpg|png|webp)$/.test(response.photo)) {
+          const image = document.createElement('a')
+          image.href = `/api/interne/temoignage-photo?photo=${encodeURIComponent(response.photo)}`
+          image.textContent = 'Ouvrir la photo jointe'
+          details.append(image)
+        }
         card.append(heading, state, details)
         if (Number.isSafeInteger(response.participationId) && response.participationId > 0) {
           const link = document.createElement('a')

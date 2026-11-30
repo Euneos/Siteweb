@@ -1,3 +1,5 @@
+import { temoignagesPrompts, temoignagesQuestions, temoignagesVersion } from './temoignages'
+import { temoignagePhotoType } from './temoignages-photos'
 import { bilanCatalogueEntry } from './bilan-formateur-catalogue'
 import { surveyQuestions } from './sondage-annee2'
 import { accordCatalogueEntry } from './accord-formateur-catalogue'
@@ -136,12 +138,25 @@ export async function listPublicForms(locals: unknown) {
   const entries = await Promise.all(response.list.map(async row => {
     const receipt = results.find(r => r.receipt === row.cle_reponse)
     const source = JSON.parse(String(row.reponses)) as { answers: OperationalInput; version?: string }
+    if (source.version === temoignagesVersion) {
+      const testimony = source as unknown as { answers: Record<string, string>; anonymous: boolean; photo: string | null }
+      const fields = testimony.anonymous ? temoignagesPrompts : [...temoignagesQuestions, ...temoignagesPrompts]
+      return {
+        school: String(row.etablissement), city: '', year: '', form: String(row.formulaire),
+        state: testimony.anonymous ? 'Témoignage anonyme' : 'Témoignage reçu', participationId: null,
+        details: fields.flatMap(q => testimony.answers[q.key] ? [[q.label, testimony.answers[q.key]]] : []),
+        photo: !testimony.anonymous && testimony.photo && temoignagePhotoType(testimony.photo)
+          ? testimony.photo : null,
+      }
+    }
     if (source.version === 'sondage-annee2-v1') {
       const answers = source.answers as unknown as Record<string, string | string[]>
       return {
         school: String(row.etablissement), city: String(row.ville ?? ''), year: '', form: String(row.formulaire),
         state: 'Réponse reçue — à examiner par l’équipe', participationId: null,
         details: surveyQuestions.flatMap(q => {
+          if (q.key === 'firstName' && typeof answers.name === 'string')
+            return [['Votre nom et votre fonction', answers.name]]
           const value = answers[q.key]
           const detail = Array.isArray(value) ? value.map((item, i) => q.type === 'ranking' ? `${i + 1}. ${item}` : item).join('\n') : value
           return [...(detail ? [[q.label, detail]] : []), ...(answers[`${q.key}Other`] ? [['Précision', String(answers[`${q.key}Other`])]] : [])]
