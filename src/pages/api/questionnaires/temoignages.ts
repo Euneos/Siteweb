@@ -50,13 +50,11 @@ export const POST: APIRoute = async ({ request, locals }) => {
       photos.length > 1 ||
       (photo &&
         (typeof photo === 'string' ||
-          (photo.size > 0 &&
-            (anonymous || photo.size > maxPhotoBytes || !photoTypes.includes(photo.type)))))
+          (photo.size > 0 && (photo.size > maxPhotoBytes || !photoTypes.includes(photo.type)))))
     )
       return operationalJson(
         {
-          message:
-            'Choisissez une seule photo JPG, PNG ou WebP de 5 Mo maximum. Pour un témoignage anonyme, retirez la photo.',
+          message: 'Choisissez une seule photo JPG, PNG ou WebP de 5 Mo maximum.',
         },
         400,
       )
@@ -86,21 +84,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
       }),
     )
     const photoKey = image ? temoignagePhotoKey(receipt, photoType) : null
-    const journalAnswers = anonymous
-      ? Object.fromEntries(temoignagesPrompts.map((q) => [q.key, answers[q.key]]))
-      : answers
     const payload = JSON.stringify({
       version: temoignagesVersion,
       kind: 'temoignages',
       anonymous,
-      answers: journalAnswers,
+      answers,
       photo: photoKey?.split('/')[1] ?? null,
     })
     const fields = {
       cle_reponse: receipt,
       formulaire: 'Témoignages WISE-UP',
-      etablissement: anonymous ? 'Témoignage anonyme' : answers.school,
-      ...(!anonymous && { referent_email: answers.email }),
+      etablissement: answers.school,
+      referent_email: answers.email,
       reponses: payload,
       source_url: 'https://euneos.fr/suivi/temoignages',
     }

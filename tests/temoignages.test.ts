@@ -99,8 +99,9 @@ test('témoignages : journal privé, photo facultative, anonymat et aperçu sans
     expect(await (await submit('http://localhost', false, true)).json()).toEqual({ preview: true })
     expect(records).toHaveLength(0)
     expect(photos.size).toBe(0)
-    expect((await submit('https://euneos.fr', true, true)).status).toBe(400)
-    expect(await (await submit('https://euneos.fr', true)).json()).toEqual({ state: 'complete' })
+    expect(await (await submit('https://euneos.fr', true, true)).json()).toEqual({
+      state: 'complete',
+    })
     expect(await (await submit('https://euneos.fr', false, true)).json()).toEqual({
       state: 'complete',
     })
@@ -108,11 +109,14 @@ test('témoignages : journal privé, photo facultative, anonymat et aperçu sans
       state: 'complete',
     })
     expect(records).toHaveLength(2)
-    expect(photos.size).toBe(1)
+    expect(photos.size).toBe(2)
+    const testimony = JSON.parse(String(records[0].reponses))
+    expect(testimony.anonymous).toBe(true)
+    expect(photos.has(`temoignages/${testimony.photo}`)).toBe(true)
     const archived = JSON.stringify(records[0])
-    expect(archived).not.toContain(identity.name)
-    expect(archived).not.toContain(identity.email)
-    expect(archived).not.toContain(identity.school)
+    expect(archived).toContain(identity.name)
+    expect(archived).toContain(identity.email)
+    expect(archived).toContain(identity.school)
     expect(publicRespondent(records[1]).key).toBe('temoignages')
     expect(publicRespondent(records[1]).person.name).toBe(identity.name)
   } finally {

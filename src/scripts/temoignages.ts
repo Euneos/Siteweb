@@ -3,14 +3,8 @@ import { maxPhotoBytes, photoTypes } from '../lib/temoignages'
 const form = document.querySelector<HTMLFormElement>('#temoignages-form')
 const feedback = document.querySelector<HTMLElement>('#temoignages-feedback')
 const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]')
-const anonymous = form?.querySelector<HTMLInputElement>('[name="anonymous"]')
 const photo = form?.querySelector<HTMLInputElement>('[name="photo"]')
-if (form && feedback && button && photo && anonymous) {
-  const syncPhoto = () => {
-    photo.disabled = anonymous.checked
-  }
-  anonymous.addEventListener('change', syncPhoto)
-  syncPhoto()
+if (form && feedback && button && photo) {
   photo.addEventListener('change', () => {
     const file = photo.files?.[0]
     photo.setCustomValidity(

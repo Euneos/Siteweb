@@ -140,12 +140,12 @@ export async function listPublicForms(locals: unknown) {
     const source = JSON.parse(String(row.reponses)) as { answers: OperationalInput; version?: string }
     if (source.version === temoignagesVersion) {
       const testimony = source as unknown as { answers: Record<string, string>; anonymous: boolean; photo: string | null }
-      const fields = testimony.anonymous ? temoignagesPrompts : [...temoignagesQuestions, ...temoignagesPrompts]
+      const fields = [...temoignagesQuestions, ...temoignagesPrompts]
       return {
         school: String(row.etablissement), city: '', year: '', form: String(row.formulaire),
-        state: testimony.anonymous ? 'Témoignage anonyme' : 'Témoignage reçu', participationId: null,
+        state: testimony.anonymous ? 'Témoignage reçu — anonymat demandé pour la diffusion' : 'Témoignage reçu', participationId: null,
         details: fields.flatMap(q => testimony.answers[q.key] ? [[q.label, testimony.answers[q.key]]] : []),
-        photo: !testimony.anonymous && testimony.photo && temoignagePhotoType(testimony.photo)
+        photo: testimony.photo && temoignagePhotoType(testimony.photo)
           ? testimony.photo : null,
       }
     }
