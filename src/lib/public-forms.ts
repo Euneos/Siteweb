@@ -1,4 +1,4 @@
-import { temoignagesPrompts, temoignagesQuestions, temoignagesVersion } from './temoignages'
+import { activeTemoignagesQuestions, temoignagesFlowVersion, temoignagesPrompts, temoignagesQuestions, temoignagesVersion } from './temoignages'
 import { temoignagePhotoType } from './temoignages-photos'
 import { bilanCatalogueEntry } from './bilan-formateur-catalogue'
 import { surveyQuestions } from './sondage-annee2'
@@ -138,9 +138,11 @@ export async function listPublicForms(locals: unknown) {
   const entries = await Promise.all(response.list.map(async row => {
     const receipt = results.find(r => r.receipt === row.cle_reponse)
     const source = JSON.parse(String(row.reponses)) as { answers: OperationalInput; version?: string }
-    if (source.version === temoignagesVersion) {
+    if (source.version === temoignagesVersion || source.version === temoignagesFlowVersion) {
       const testimony = source as unknown as { answers: Record<string, string>; anonymous: boolean; photo: string | null }
-      const fields = [...temoignagesQuestions, ...temoignagesPrompts]
+      const fields = source.version === temoignagesFlowVersion
+        ? activeTemoignagesQuestions(testimony.answers.audience, testimony.answers.status)
+        : [...temoignagesQuestions, ...temoignagesPrompts]
       return {
         school: String(row.etablissement), city: '', year: '', form: String(row.formulaire),
         state: testimony.anonymous ? 'Témoignage reçu — anonymat demandé pour la diffusion' : 'Témoignage reçu', participationId: null,

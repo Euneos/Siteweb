@@ -5,6 +5,8 @@ import { hashOperational, operationalRequest } from '../../../lib/operational-da
 import { operationalError, operationalJson } from '../../../lib/operational-links'
 import { limitPublicForm, publicFormsConfig } from '../../../lib/public-forms'
 import {
+  activeTemoignagesQuestions,
+  temoignagesFlowVersion,
   maxPhotoBytes,
   photoTypes,
   temoignagesPrompts,
@@ -26,16 +28,26 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const config = modeApercu(request) ? null : publicFormsConfig(locals)
     if (config) await limitPublicForm(config.db, request)
     const data = await request.formData().catch(() => null)
-    if (!data || data.get('website') !== '' || data.get('version') !== temoignagesVersion)
+    const version = data?.get('version')
+    if (
+      !data ||
+      data.get('website') !== '' ||
+      (version !== temoignagesVersion && version !== temoignagesFlowVersion)
+    )
       return operationalJson({ message: 'Rechargez le formulaire et réessayez.' }, 400)
 
     const answers: Record<string, string> = {}
-    for (const q of [...temoignagesQuestions, ...temoignagesPrompts]) {
-      const answer = data.get(q.key)
+    const questions =
+      version === temoignagesFlowVersion
+        ? activeTemoignagesQuestions(data.get('audience'), data.get('status'))
+        : [...temoignagesQuestions, ...temoignagesPrompts]
+    for (const q of questions) {
+      const answer = data.get(q.key) ?? (q.required ? null : '')
       if (
         typeof answer !== 'string' ||
         answer.length > q.maxLength ||
         (q.required && !answer.trim()) ||
+        (q.choices.length > 0 && !q.choices.some(choice => choice === answer)) ||
         (q.type === 'email' && !emailValide(answer.trim()))
       )
         return operationalJson({ message: `Vérifiez le champ « ${q.label} ».` }, 400)
@@ -76,7 +88,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       : null
     const receipt = await hashOperational(
       JSON.stringify({
-        version: temoignagesVersion,
+        version,
         answers,
         anonymous,
         newsletterOptOut,
@@ -85,7 +97,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     )
     const photoKey = image ? temoignagePhotoKey(receipt, photoType) : null
     const payload = JSON.stringify({
-      version: temoignagesVersion,
+      version,
       kind: 'temoignages',
       anonymous,
       answers,
@@ -94,7 +106,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const fields = {
       cle_reponse: receipt,
       formulaire: 'Témoignages WISE-UP',
-      etablissement: answers.school,
+      etablissement: answers.school ?? 'Établissement non renseigné',
       referent_email: answers.email,
       reponses: payload,
       source_url: 'https://euneos.fr/suivi/temoignages',

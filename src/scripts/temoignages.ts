@@ -5,6 +5,25 @@ const feedback = document.querySelector<HTMLElement>('#temoignages-feedback')
 const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]')
 const photo = form?.querySelector<HTMLInputElement>('[name="photo"]')
 if (form && feedback && button && photo) {
+  const conditional = [...form.querySelectorAll<HTMLElement>('[data-audience]')]
+  const updateFlow = () => {
+    const audience = form.querySelector<HTMLInputElement>('[name="audience"]:checked')?.value
+    const status = form.querySelector<HTMLInputElement>('[name="status"]:checked')?.value
+    for (const field of conditional) {
+      const shown =
+        field.dataset.audience === audience &&
+        (!field.dataset.status || field.dataset.status === status)
+      field.hidden = !shown
+      for (const control of field.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+        'input, textarea',
+      ))
+        control.disabled = !shown
+    }
+  }
+  form.addEventListener('change', updateFlow)
+  window.addEventListener('pageshow', updateFlow)
+  updateFlow()
+
   photo.addEventListener('change', () => {
     const file = photo.files?.[0]
     photo.setCustomValidity(

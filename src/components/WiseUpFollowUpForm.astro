@@ -11,11 +11,14 @@ interface Props {
   subtitle?: string
   introduction?: string
   photo?: boolean
+  progressive?: boolean
   emphasizedPhrase?: string
   questions: readonly (Omit<PostformationQuestion, 'type' | 'choices' | 'other'> & {
     type: PostformationQuestion['type'] | 'choice'
     choices: readonly string[]
     other?: boolean
+    audience?: string
+    status?: string
   })[]
   ready: boolean
 }
@@ -26,6 +29,7 @@ const {
   subtitle,
   introduction = '',
   photo = false,
+  progressive = false,
   emphasizedPhrase,
   questions,
   ready,
@@ -104,6 +108,7 @@ const sections = [...new Set(questions.map((q) => q.section))]
                 enctype={photo ? 'multipart/form-data' : undefined}
                 action={action}
                 data-version={version}
+                data-progressive={progressive || undefined}
               >
                 <input
                   class="form-trap"
@@ -114,22 +119,26 @@ const sections = [...new Set(questions.map((q) => q.section))]
                 />
                 {sections.map((section, index) => (
                   <Fragment>
-                    <div class="cand__section">
-                      <h2>
-                        {index + 1}. {section}
-                      </h2>
-                    </div>
+                    {section && (
+                      <div class="cand__section">
+                        <h2>
+                          {progressive ? index : index + 1}. {section}
+                          {progressive && index === 2 && <abbr title="obligatoire">&nbsp;*</abbr>}
+                        </h2>
+                      </div>
+                    )}
                     {questions
                       .filter((q) => q.section === section)
                       .map((q) =>
                         q.type === 'choice' || q.type === 'radio' || q.type === 'checkbox' ? (
                           <fieldset
                             class="cand__row cand__row--large cand__choix"
+                            data-opening={progressive && !section ? 'true' : undefined}
                             data-multiple-required={
                               q.type === 'checkbox' && q.required ? 'true' : undefined
                             }
                           >
-                            <legend>
+                            <legend class:list={[progressive && index === 2 && 'sr-only']}>
                               {q.label}
                               {q.required && <abbr title="obligatoire">&nbsp;*</abbr>}
                             </legend>
@@ -170,9 +179,12 @@ const sections = [...new Set(questions.map((q) => q.section))]
                           </fieldset>
                         ) : (
                           <div
+                            data-audience={q.audience}
+                            data-status={q.status}
                             class:list={[
                               'cand__row',
-                              (section !== sections[0] || q.type === 'textarea') &&
+                              (section !== sections[progressive ? 1 : 0] ||
+                                q.type === 'textarea') &&
                                 'cand__row--large',
                             ]}
                           >
@@ -216,7 +228,7 @@ const sections = [...new Set(questions.map((q) => q.section))]
                           </div>
                         ),
                       )}
-                    {photo && index === 0 && (
+                    {photo && index === (progressive ? 1 : 0) && (
                       <div class="cand__row cand__row--large">
                         <label for={`${formId}-photo`}>Ajouter une photo (facultatif)</label>
                         <span class="champ">

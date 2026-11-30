@@ -3,7 +3,7 @@ import WiseUpFollowUpForm from '../../components/WiseUpFollowUpForm.astro'
 import { modeApercu } from '../../lib/forms'
 import { publicFormsConfig } from '../../lib/public-forms'
 import { operationalHeaders } from '../../lib/operational-links'
-import { temoignagesPrompts, temoignagesQuestions, temoignagesVersion } from '../../lib/temoignages'
+import { temoignagesFlowQuestions, temoignagesFlowVersion } from '../../lib/temoignages'
 
 export const prerender = false
 for (const [key, value] of Object.entries(operationalHeaders))
@@ -23,8 +23,9 @@ if (!modeApercu(Astro.request)) {
 <WiseUpFollowUpForm
   formId="temoignages"
   action="/api/questionnaires/temoignages"
-  version={temoignagesVersion}
-  questions={[...temoignagesQuestions, ...temoignagesPrompts]}
+  version={temoignagesFlowVersion}
+  questions={temoignagesFlowQuestions}
+  progressive
   photo
   ready={ready}
 >
@@ -52,6 +53,14 @@ if (!modeApercu(Astro.request)) {
 <script src="../../scripts/temoignages.ts"></script>
 
 <style is:global>
+  #temoignages-form:not(:has([name='audience']:checked)) > :not([data-opening], .form-trap) {
+    display: none;
+  }
+  #temoignages-form .cand__section abbr {
+    color: var(--orange);
+    text-decoration: none;
+  }
+
   #temoignages-form .cand__aide:has(+ .cand__consent) {
     margin-top: 1lh;
   }
