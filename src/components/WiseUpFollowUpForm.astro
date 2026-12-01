@@ -270,7 +270,7 @@ const sections = [...new Set(questions.map((q) => q.section))]
                     Envoyer mes réponses
                   </button>
                 </div>
-                <p class="cand__row--large survey-thanks">{surveyThanks}</p>
+                <p class="cand__row--large survey-thanks"><slot name="thanks">{surveyThanks}</slot></p>
                 <p
                   id={`${formId}-feedback`}
                   class="cand__ok cand__row--large"
