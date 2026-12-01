@@ -2,12 +2,14 @@
 # Diagnostic d'un poste EUNEOS.
 #
 # Regarde l'installation de ce Mac (OpenCode, le dossier EUNEOS, la mise à jour automatique,
-# le profil, les accès, la planification) et écrit un rapport sur le Bureau.
+# le profil, les accès, la planification, ce qui n'existe que sur ce Mac) et écrit un rapport
+# sur le Bureau.
 #
 # Il ne change aucun réglage et ne touche à aucun fichier de travail : il lit, il interroge
 # GitHub pour savoir si le dossier est à jour, et il lance deux lectures de la base.
-# Le rapport ne contient ni mot de passe ni jeton : des versions, des dates, des noms de
-# fichiers et des présences. Rien n'est envoyé : le fichier reste sur le Bureau.
+# Le rapport ne contient ni mot de passe ni jeton, ni titre ni contenu de conversation : des
+# versions, des dates, des adresses de boîtes, des noms de fichiers et de dossiers, des présences.
+# Rien n'est envoyé : le fichier reste sur le Bureau.
 #
 #   Depuis le dossier EUNEOS :   bash scripts/diagnostic-poste.sh
 #   Depuis le Terminal, même si le dossier est ancien ou cassé :
@@ -327,6 +329,106 @@ for t in taches:
     info "Liste des tâches planifiées : illisible."
 }
 
+partie_passage() {
+  titre "8. Ce qui n'existe que sur ce Mac (à connaître avant un passage sur le serveur)"
+
+  # Boîtes mail : les adresses et le serveur, jamais le mot de passe.
+  local comptes="$HOME/.imap-mcp/accounts.json"
+  if [ -f "$comptes" ] && [ -n "$PY" ]; then
+    "$PY" -c 'import json, sys
+try:
+    d = json.load(open(sys.argv[1], encoding="utf-8"))
+except Exception:
+    print("            Boîtes mail : fichier illisible."); sys.exit(0)
+liste = d if isinstance(d, list) else d.get("accounts", list(d.values()) if isinstance(d, dict) else [])
+liste = [c for c in liste if isinstance(c, dict)]
+print("            Boîtes mail branchées : %d" % len(liste))
+for c in liste:
+    adresse = c.get("user") or c.get("username") or c.get("email") or c.get("name") or "?"
+    print("              - %s (serveur %s)" % (adresse, c.get("host") or "?"))' "$comptes" 2>/dev/null ||
+      info "Boîtes mail : non lues."
+  else
+    info "Boîtes mail branchées : aucune."
+  fi
+
+  # Comptes Google qui ont donné leur accord à l'agent : le nom du fichier est l'adresse.
+  local google="$HOME/.google_workspace_mcp/credentials" f
+  if [ -d "$google" ] && [ -n "$(ls -A "$google" 2>/dev/null)" ]; then
+    info "Accord Google donné pour :"
+    for f in "$google"/*@*.json; do [ -f "$f" ] && info "  - $(basename "$f" .json)"; done
+  else
+    info "Accord Google : aucun sur ce poste."
+  fi
+
+  # Ajouts personnels à OpenCode, hors du dossier EUNEOS : les noms seulement.
+  local rep ajouts=0
+  for rep in skill skills command commands agent agents plugin plugins; do
+    [ -d "$CONFIG/$rep" ] && [ -n "$(ls -A "$CONFIG/$rep" 2>/dev/null)" ] || continue
+    ajouts=1
+    info "Ajout personnel ($(court "$CONFIG/$rep")) : $(ls "$CONFIG/$rep" | head -12 | tr '\n' ' ')"
+  done
+  [ "$ajouts" = 1 ] || info "Ajouts personnels à OpenCode (compétences, commandes, modules) : aucun."
+
+  # Fichiers du dossier que GitHub ne garde pas : ils ne suivront pas tout seuls.
+  if [ -n "$D" ] && git -C "$D" rev-parse --git-dir >/dev/null 2>&1; then
+    local gardes
+    gardes="$(git -C "$D" status --porcelain --ignored 2>/dev/null | sed -n 's/^!! //p' |
+      grep -v -e '^node_modules/' -e '/node_modules/' -e '^dist/' -e '^\.astro/' -e '^\.wrangler/' -e '^\.env$' -e '^\.dev\.vars$' -e '\.DS_Store$')"
+    if [ -z "$gardes" ]; then
+      ok "Aucun fichier de travail hors GitHub dans le dossier"
+    else
+      voir "$(printf '%s\n' "$gardes" | grep -c .) élément(s) du dossier que GitHub ne garde pas : ils n'existent que sur ce Mac (liste au point 8)."
+      printf '%s\n' "$gardes" | head -12 | sed 's/^/              /'
+    fi
+  fi
+
+  # Dossiers ouverts dans OpenCode et nombre de conversations : ni titre ni contenu.
+  [ -x "$CLI" ] && [ -n "$PY" ] || { info "Dossiers ouverts dans OpenCode : non lus."; return; }
+  local projets conversations
+  projets="$(cd "${D:-$HOME}" && avec_delai 30 "$CLI" api GET /api/project 2>/dev/null)"
+  conversations="$(cd "${D:-$HOME}" && avec_delai 30 "$CLI" api GET /api/session 2>/dev/null)"
+  if [ -z "$projets" ] && [ -z "$conversations" ]; then
+    info "Dossiers ouverts dans OpenCode : pas de réponse (OpenCode fermé, ou version trop ancienne)."
+    return
+  fi
+  PROJETS="$projets" CONVERSATIONS="$conversations" MAISON="$HOME" "$PY" -c 'import datetime, json, os
+def lire(nom, defaut):
+    try:
+        return json.loads(os.environ.get(nom) or "")
+    except Exception:
+        return defaut
+def quand(v):
+    if isinstance(v, (int, float)) and v > 0:
+        return datetime.datetime.fromtimestamp(v / 1000 if v > 1e11 else v).strftime("%d/%m/%Y")
+    return "-"
+maison = os.environ.get("MAISON", "")
+projets = lire("PROJETS", [])
+projets = projets.get("data", []) if isinstance(projets, dict) else projets
+conv = lire("CONVERSATIONS", {})
+suite = bool((conv.get("cursor") or {}).get("next")) if isinstance(conv, dict) else False
+conv = conv.get("data", []) if isinstance(conv, dict) else conv
+par_projet = {}
+for c in conv:
+    if not isinstance(c, dict):
+        continue
+    t = c.get("time") or {}
+    e = par_projet.setdefault(c.get("projectID"), [0, 0])
+    e[0] += 1
+    e[1] = max(e[1], t.get("updated") or t.get("created") or 0)
+print("            Dossiers ouverts dans OpenCode : %d" % len(projets))
+for p in projets:
+    if not isinstance(p, dict):
+        continue
+    chemin = str(p.get("canonical") or p.get("directory") or "?").replace(maison, "~")
+    n, dernier = par_projet.get(p.get("id"), [0, 0])
+    actif = (p.get("time") or {}).get("active") or (p.get("time") or {}).get("updated")
+    print("              - %s · utilisé le %s · %s conversation(s)%s" % (
+        chemin, quand(actif), n, (", la dernière le " + quand(dernier)) if n else ""))
+if suite:
+    print("            (La liste des conversations est plus longue que ce qui est compté ici.)")' 2>/dev/null ||
+    info "Dossiers ouverts dans OpenCode : illisibles."
+}
+
 principal() {
   echo "DIAGNOSTIC DU POSTE EUNEOS — $(date '+%d/%m/%Y %H:%M')"
   echo "macOS $(sw_vers -productVersion 2>/dev/null) ($(uname -m))"
@@ -338,6 +440,7 @@ principal() {
   partie_acces
   partie_essais
   partie_planification
+  partie_passage
   titre "BILAN${PRENOM:+ — poste de $PRENOM}"
   if [ "$NB_PB" = 0 ] && [ "$NB_VOIR" = 0 ]; then
     echo "  Tout est en ordre."

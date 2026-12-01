@@ -241,7 +241,8 @@ y compris a ce qui etait juste.
   autre statut : `bun scripts/base.mjs candidatures`.
 - **L'agent ne fait plus ce qu'il faisait, une fonction a disparu, ou Charly demande l'état
   du poste** → `bash scripts/diagnostic-poste.sh`. Le script ne change rien : il écrit sur le
-  Bureau un rapport (version d'OpenCode, dossier à jour ou non, accès, planification), sans
-  mot de passe ni jeton. Le fichier est à envoyer à Charly.
+  Bureau un rapport (version d'OpenCode, dossier à jour ou non, accès, planification, ce qui
+  n'existe que sur ce Mac), sans mot de passe ni jeton, sans titre ni contenu de conversation.
+  Le fichier est à envoyer à Charly.
 
 Pour tout le reste : Charly.
