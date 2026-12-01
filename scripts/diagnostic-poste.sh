@@ -2,8 +2,8 @@
 # Diagnostic d'un poste EUNEOS.
 #
 # Regarde l'installation de ce Mac (OpenCode, le dossier EUNEOS, la mise à jour automatique,
-# le profil, les accès, la planification, ce qui n'existe que sur ce Mac) et écrit un rapport
-# sur le Bureau.
+# le profil, les accès, la planification, ce qui n'existe que sur ce Mac, ce que l'agent fait
+# vraiment d'après l'historique des conversations) et écrit un rapport sur le Bureau.
 #
 # Il ne change aucun réglage et ne touche à aucun fichier de travail : il lit, il interroge
 # GitHub pour savoir si le dossier est à jour, et il lance deux lectures de la base.
@@ -429,6 +429,27 @@ if suite:
     info "Dossiers ouverts dans OpenCode : illisibles."
 }
 
+partie_usages() {
+  titre "9. Ce que l'agent fait vraiment (d'après l'historique des conversations de ce Mac)"
+  local script="${D:+$D/scripts/releve-usages.py}" sortie l
+  if [ -z "$script" ] || [ ! -f "$script" ]; then
+    info "Relevé non fait : il se lance depuis un dossier EUNEOS à jour (scripts/releve-usages.py)."
+    return
+  fi
+  [ -n "$PY" ] || { info "Relevé non fait : python3 est absent."; return; }
+  info "Des comptes et des noms techniques seulement : ni texte, ni titre de conversation, ni nom de fichier."
+  sortie="$(cd "$D" && EUNEOS_CLI="$CLI" avec_delai 600 "$PY" "$script" 2>/dev/null)"
+  if [ -z "$sortie" ]; then info "Relevé sans réponse (OpenCode fermé ?)."; return; fi
+  printf '%s\n' "$sortie"
+  while IFS= read -r l; do
+    case "$l" in
+      "  À VOIR    "*) NB_VOIR=$((NB_VOIR + 1)); BILAN="${BILAN}  - à voir : ${l#  À VOIR    }"$'\n' ;;
+    esac
+  done <<EOF_USAGES
+$sortie
+EOF_USAGES
+}
+
 principal() {
   echo "DIAGNOSTIC DU POSTE EUNEOS — $(date '+%d/%m/%Y %H:%M')"
   echo "macOS $(sw_vers -productVersion 2>/dev/null) ($(uname -m))"
@@ -441,6 +462,7 @@ principal() {
   partie_essais
   partie_planification
   partie_passage
+  partie_usages
   titre "BILAN${PRENOM:+ — poste de $PRENOM}"
   if [ "$NB_PB" = 0 ] && [ "$NB_VOIR" = 0 ]; then
     echo "  Tout est en ordre."

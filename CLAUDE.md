@@ -242,7 +242,21 @@ y compris a ce qui etait juste.
 - **L'agent ne fait plus ce qu'il faisait, une fonction a disparu, ou Charly demande l'état
   du poste** → `bash scripts/diagnostic-poste.sh`. Le script ne change rien : il écrit sur le
   Bureau un rapport (version d'OpenCode, dossier à jour ou non, accès, planification, ce qui
-  n'existe que sur ce Mac), sans mot de passe ni jeton, sans titre ni contenu de conversation.
-  Le fichier est à envoyer à Charly.
+  n'existe que sur ce Mac, ce que l'agent fait vraiment d'après l'historique des conversations),
+  sans mot de passe ni jeton, sans titre ni contenu de conversation. Le fichier est à envoyer
+  à Charly.
+- **Charly demande le diagnostic avant le passage de l'agent sur le serveur** → le but est
+  que tout marche pareil après le passage, sans surprise. Trois temps :
+  1. Mettre le dossier à jour, puis lancer `bash scripts/diagnostic-poste.sh`.
+  2. Lire `python3 scripts/releve-usages.py --titres` (les titres des conversations : ils
+     restent sur le poste, ne jamais les recopier) et le point 9 du rapport. Ajouter à la fin
+     du fichier du Bureau une partie « 10. Lecture de l'agent », quinze lignes au plus : les
+     types de demandes que la personne fait, par ordre de fréquence ; ce qu'elle doit retrouver
+     à l'identique ; ce qui, dans ses habitudes, dépend de son ordinateur (un fichier pris sur
+     le Bureau ou dans Téléchargements, un document qu'elle ouvre ensuite dans Excel ou Word,
+     le site regardé sur le poste, une application du Mac). Aucun nom de personne,
+     d'établissement ou de dossier, aucun texte de message.
+  3. Demander à la personne s'il manque quelque chose qu'elle fait avec l'agent et qui
+     n'apparaît pas, l'ajouter, lui faire relire le fichier, puis lui dire de l'envoyer à Charly.
 
 Pour tout le reste : Charly.
