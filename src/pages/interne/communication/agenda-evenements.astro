@@ -120,7 +120,16 @@ const preview = internalEnvironment(Astro.locals).EVENT_AGENDA_PREVIEW === 'true
           >Effacer les filtres</button
         >
       </div>
-      <div id="agenda-months" class="agenda-months" aria-label="Événements par mois"></div>
+      <p id="agenda-scroll-hint">Faites défiler vers la gauche pour revoir les mois passés.</p>
+      <div
+        id="agenda-months"
+        class="agenda-months"
+        role="region"
+        tabindex="0"
+        aria-label="Événements par mois"
+        aria-describedby="agenda-scroll-hint"
+      >
+      </div>
     </section>
   </div>
   <dialog id="agenda-dialog" class="iw-dialog" aria-labelledby="agenda-dialog-title">
@@ -498,9 +507,14 @@ const preview = internalEnvironment(Astro.locals).EVENT_AGENDA_PREVIEW === 'true
   }
   .agenda-months {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    position: relative;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 3rem) / 4);
     gap: 1rem;
-    align-items: stretch;
+    align-items: start;
+    overflow-x: auto;
+    margin-top: 0.75rem;
+    padding-bottom: 0.75rem;
   }
   .agenda-month {
     background: white;
@@ -509,6 +523,13 @@ const preview = internalEnvironment(Astro.locals).EVENT_AGENDA_PREVIEW === 'true
     padding: 1.1rem;
     min-width: 0;
     min-height: 14rem;
+  }
+  .agenda-month--past {
+    background: #ededed;
+  }
+  .agenda-month--past,
+  .agenda-event--past {
+    filter: grayscale(1);
   }
   .agenda-month-heading {
     display: flex;
@@ -568,7 +589,7 @@ const preview = internalEnvironment(Astro.locals).EVENT_AGENDA_PREVIEW === 'true
   }
   @media (max-width: 1200px) {
     .agenda-months {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-columns: calc((100% - 2rem) / 3);
     }
   }
   @media (max-width: 950px) {
@@ -576,12 +597,12 @@ const preview = internalEnvironment(Astro.locals).EVENT_AGENDA_PREVIEW === 'true
       grid-template-columns: 1fr;
     }
     .agenda-months {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-columns: calc((100% - 1rem) / 2);
     }
   }
   @media (max-width: 600px) {
     .agenda-months {
-      grid-template-columns: 1fr;
+      grid-auto-columns: 100%;
     }
     .agenda-month {
       min-height: 10rem;

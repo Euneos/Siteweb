@@ -230,10 +230,12 @@ export async function decideAgendaEvent(
   if (!result.meta.changes)
     throw new WorkspaceError(409, 'Cette fiche a changé. Actualisez avant de réessayer.')
 }
-export function agendaMonths(today = agendaToday()) {
+export function agendaMonths(today = agendaToday(), firstMonth = today) {
   const [y, m] = today.split('-').map(Number)
-  return Array.from({ length: 13 }, (_, i) => {
-    const d = new Date(Date.UTC(y, m - 1 + i, 1))
+  const [firstYear, firstMonthNumber] = firstMonth.split('-').map(Number)
+  const pastMonths = Math.max(0, (y - firstYear) * 12 + m - firstMonthNumber)
+  return Array.from({ length: pastMonths + 13 }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 - pastMonths + i, 1))
     return {
       key: d.toISOString().slice(0, 7),
       label: new Intl.DateTimeFormat('fr-FR', {

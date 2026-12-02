@@ -4,7 +4,12 @@ import { Database } from 'bun:sqlite'
 import { App } from 'astro/app'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import { chromium, expect } from '@playwright/test'
-import { importAgendaEvent, listAgenda, decideAgendaEvent } from '../src/lib/event-agenda.ts'
+import {
+  agendaToday,
+  importAgendaEvent,
+  listAgenda,
+  decideAgendaEvent,
+} from '../src/lib/event-agenda.ts'
 import { agendaPreviewFacts } from './lib/event-agenda-preview.ts'
 // Local preview harness only. Synthetic JWT, in-memory SQL and invented events.
 // No production Access bypass is added to the application.
@@ -130,7 +135,7 @@ else {
     for (const width of [320, 390, 768, 860, 1024, 1440]) {
       await page.setViewportSize({ width, height: 1000 })
       await page.goto(url)
-      await expect(page.locator('.agenda-month')).toHaveCount(13)
+      await expect(page.locator('.agenda-month')).toHaveCount(14)
       await expect(page.locator('.agenda-next .agenda-event')).toHaveCount(3)
       await expect(page.locator('.agenda-event--rejected')).toHaveCount(1)
       assert(
@@ -249,6 +254,38 @@ else {
     await page.getByRole('button', { name: 'Contrôle à la demande', exact: true }).click()
     await expect(page.locator('#agenda-help-dialog')).toContainText('à tout moment')
     await page.keyboard.press('Escape')
+    const [year, month] = agendaToday().split('-').map(Number)
+    const pastDate = new Date(Date.UTC(year, month - 3, 1)).toISOString().slice(0, 10)
+    const pastTitle = 'Atelier sur les compétences psychosociales'
+    sql
+      .query('UPDATE event_agenda SET starts_on=?, title=? WHERE id=?')
+      .run(pastDate, pastTitle, manual.id)
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await page.reload()
+      const months = page.locator('#agenda-months')
+      const current = months.locator('[aria-current=date]')
+      const past = months.locator('.agenda-month--past').first()
+      const event = past.locator('.agenda-event--past')
+      await expect(event).toContainText(pastTitle)
+      await expect(page.locator('#agenda-next')).not.toContainText(pastTitle)
+      assert(
+        await current.evaluate(
+          (month) => Math.abs(month.offsetLeft - month.parentElement.scrollLeft) <= 1,
+        ),
+        'Calendar starts on the current month',
+      )
+      await months.evaluate((strip) => {
+        strip.scrollLeft = 0
+      })
+      await months.scrollIntoViewIfNeeded()
+      await expect(event).toBeInViewport()
+      await months.screenshot({
+        path: new URL(`agenda-historique-${width}.png`, output).pathname,
+      })
+      await event.getByRole('button', { name: /Voir la fiche/ }).click()
+      await expect(page.locator('#agenda-detail')).toContainText(pastTitle)
+    }
     const anon = await originalFetch(origin + '/api/interne/agenda-evenements', {
       headers: { 'X-Agenda-Anonymous': 'true' },
     })
@@ -265,7 +302,7 @@ else {
       JSON.stringify(
         {
           widths: [320, 390, 768, 860, 1024, 1440],
-          months: 13,
+          months: 14,
           filters: true,
           decisions: true,
           preservedAfterImport: true,
@@ -280,7 +317,7 @@ else {
       ),
     )
     console.log(
-      'Agenda : 6 largeurs, 13 mois, filtres, décisions persistantes, import sans écrasement et accès privé validés.',
+      'Agenda : 6 largeurs, historique horizontal, filtres, décisions persistantes, import sans écrasement et accès privé validés.',
     )
   } finally {
     await browser.close()

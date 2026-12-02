@@ -9,6 +9,7 @@ if (root) {
     save = get<HTMLButtonElement>('agenda-save')
   let deletedEvents: AgendaEvent[] = []
   let checkedAt = ''
+  let monthsPositioned = false
   let events: AgendaEvent[] = [],
     region = 'Tous',
     pillars = new Set<string>(),
@@ -117,11 +118,20 @@ if (root) {
   }
   function render() {
     const today = agendaToday(),
-      months = agendaMonths(today),
+      currentMonth = today.slice(0, 7),
+      previousMonth = new Date(
+        Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 1),
+      )
+        .toISOString()
+        .slice(0, 7),
+      firstMonth = events.reduce(
+        (earliest, event) => (event.starts_on < earliest ? event.starts_on.slice(0, 7) : earliest),
+        previousMonth,
+      ),
+      months = agendaMonths(today, firstMonth),
       visible = events
         .filter(
           (e) =>
-            e.starts_on >= today &&
             (region === 'Tous' || e.region === region) &&
             (!pillars.size || e.pillars.some((p) => pillars.has(p))) &&
             [...tagFilters].every(([key, value]) =>
@@ -140,7 +150,7 @@ if (root) {
     const next = get('agenda-next')
     next.replaceChildren()
     const decisions = visible
-      .filter((e) => e.status === 'à décider')
+      .filter((e) => e.starts_on >= today && e.status === 'à décider')
       .sort(
         (a, b) => a.starts_on.localeCompare(b.starts_on) || a.title.localeCompare(b.title, 'fr'),
       )
@@ -150,18 +160,28 @@ if (root) {
       next.append(el('p', 'Aucun événement à décider pour l’instant.', 'agenda-empty'))
     get('agenda-range').textContent = `${months[0].label} → ${months.at(-1)!.label}`
     const grid = get('agenda-months')
+    const scrollLeft = grid.scrollLeft
     grid.replaceChildren()
     months.forEach((m) => {
       const month = el('section', '', 'agenda-month'),
         heading = el('div', '', 'agenda-month-heading'),
         entries = visible.filter((e) => e.starts_on.startsWith(m.key)),
         list = el('div', '', 'agenda-month-events')
+      month.classList.toggle('agenda-month--past', m.key < currentMonth)
+      if (m.key === currentMonth) month.setAttribute('aria-current', 'date')
       heading.append(el('h3', m.label), el('span', String(entries.length)))
-      entries.forEach((e) => list.append(card(e)))
+      entries.forEach((e) => {
+        const entry = card(e)
+        entry.classList.toggle('agenda-event--past', e.starts_on < today)
+        list.append(entry)
+      })
       if (!entries.length) list.append(el('p', 'Rien de repéré pour l’instant.', 'agenda-empty'))
       month.append(heading, list)
       grid.append(month)
     })
+    const current = grid.querySelector<HTMLElement>('[aria-current=date]')!
+    grid.scrollLeft = monthsPositioned ? scrollLeft : current.offsetLeft
+    monthsPositioned = true
     const active = get('agenda-active-filters')
     active.replaceChildren()
     for (const [key, value] of [...[...pillars].map((p) => ['pillar', p]), ...tagFilters]) {
