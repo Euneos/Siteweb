@@ -1,25 +1,36 @@
 export {}
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const search = document.querySelector<HTMLInputElement>('#recruitment-search')
-const status = document.querySelector<HTMLSelectElement>('#recruitment-status')
+const status = document.querySelector<HTMLSelectElement>('#recruitment-campaign-status')
 const action = document.querySelector<HTMLSelectElement>('#recruitment-action')
 const cards = [...document.querySelectorAll<HTMLElement>('[data-recruitment-card]')]
 function filter() {
   let visible = 0
   for (const card of cards) {
     card.hidden = !normalize(card.dataset.search ?? '').includes(normalize(search?.value ?? ''))
-      || Boolean(status?.value && card.dataset.status !== status.value)
-      || Boolean(action?.value === 'rappeler' && card.dataset.status !== 'À rappeler')
-      || Boolean(action?.value === 'brochure' && card.dataset.status !== 'Brochure à envoyer')
-      || Boolean(action?.value === 'date' && !card.dataset.followUp)
+      || Boolean(status && status.value !== 'all' && card.dataset.campaignStatus !== status.value)
+      || Boolean(action?.value && card.dataset.stopped === 'true')
+      || Boolean(action?.value === 'active' && !['to_contact', 'in_progress'].includes(card.dataset.campaignStatus ?? ''))
+      || Boolean(action?.value === 'first_call' && card.dataset.firstCall !== 'no')
+      || Boolean(action?.value === 'recall' && card.dataset.recall !== 'yes')
+      || Boolean(action?.value === 'second_email' && card.dataset.secondEmail !== 'no')
+      || Boolean(action?.value === 'follow_up' && !(card.dataset.secondEmail === 'yes' && card.dataset.followUp === 'no'))
     if (!card.hidden) visible++
   }
   const count = document.querySelector('#recruitment-count')
   if (count) count.textContent = `${visible} contact${visible > 1 ? 's' : ''} affiché${visible > 1 ? 's' : ''}`
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-category-filter]'))
+    button.setAttribute('aria-pressed', String(status?.value === button.dataset.categoryFilter))
 }
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-category-filter]'))
+  button.addEventListener('click', () => {
+    if (status) status.value = status.value === button.dataset.categoryFilter ? 'all' : button.dataset.categoryFilter ?? 'all'
+    filter()
+  })
 search?.addEventListener('input', filter)
 status?.addEventListener('change', filter)
 action?.addEventListener('change', filter)
+filter()
 for (const form of document.querySelectorAll<HTMLFormElement>('[data-recruitment-form]')) {
   const feedback = form.querySelector<HTMLElement>('[data-save-status]')!
   const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!

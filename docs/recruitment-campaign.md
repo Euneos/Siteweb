@@ -25,6 +25,28 @@ ne pas relancer le même lot à l’aveugle.
 
 ## Recette
 
+### Étapes et statut visuels (0032)
+
+Après précision de Charlotte : cinq étapes indépendantes, visibles sur chaque ligne,
+`first_email`, `first_call`, `recall_requested`, `second_email`, `first_follow_up`.
+Chaque étape vaut `yes` / `no` ; la valeur vide signifie « À vérifier » et non « non ».
+Le rappel demandé est un simple oui/non, **sans date requise**. Les dates historiques
+restent disponibles et facultatives dans la fiche.
+
+Le nouveau `campaign_status` est indépendant du `status` historique et de toute
+candidature NocoDB : `to_contact` (jaune), `in_progress` (orange), `abandoned` (rouge),
+vide (à vérifier). Le motif de l’abandon se précise dans les notes existantes.
+La migration est strictement additive, sans requalification des données existantes.
+Ni une absence de date ni un envoi ne permettent de déduire une étape ou un intérêt.
+
+La page affiche les cinq étapes, puis la prochaine action et enfin le statut.
+Compteurs cliquables et filtres par statut et étape ; tous les filtres d’action
+excluent les abandons et les anciens « Non intéressé ». Ces derniers restent rouges
+sans réécriture du statut historique. « Ne plus solliciter » prime à l’écran sur
+une ancienne prochaine action, conservée dans la fiche. Aucun envoi automatique.
+Tri par échéance facultative, sinon dernier échange/envoi, sans date en dernier.
+Les anciens clients qui omettent les nouveaux champs les préservent à l’enregistrement.
+
 `bun test tests/recruitment.test.ts`, `bun run test`, `bun run build`.
 `bun scripts/preview-recruitment.mjs` teste la page compilée avec des contacts
 fictifs. `RECRUITMENT_MANIFEST` peut pointer vers le manifeste privé pour la

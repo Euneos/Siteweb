@@ -8,9 +8,10 @@ import { Database } from 'bun:sqlite'
 import { App } from 'astro/app'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import { chromium, expect } from '@playwright/test'
-import { recruitmentFields, importRecruitment, listRecruitment } from '../src/lib/recruitment.ts'
+import { recruitmentFields, recruitmentCampaignStatuses, recruitmentStopped, importRecruitment, listRecruitment } from '../src/lib/recruitment.ts'
 const sql = new Database(':memory:')
 sql.exec(await readFile(new URL('../migrations/interne/0031_recruitment_campaign.sql',import.meta.url),'utf8'))
+sql.exec(await readFile(new URL('../migrations/interne/0032_recruitment_steps.sql',import.meta.url),'utf8'))
 const db = {
   prepare(q) { return { bind(...v) { return {
     all: async () => ({ results: sql.query(q).all(...v) }),
@@ -20,12 +21,15 @@ const db = {
 }
 const rows = process.env.RECRUITMENT_MANIFEST
   ? JSON.parse(await readFile(process.env.RECRUITMENT_MANIFEST,'utf8'))
-  : Array.from({length:3},(_,i) => ({
+  : Array.from({length:8},(_,i) => ({
     ...Object.fromEntries(recruitmentFields.map(f=>[f,''])),
     id:`PROS-000${i+1}`, establishment:`Collège exemple ${i+1}`, city:'Toulouse',
     contact:'Direction', email:'direction@example.test', sent_on:'2026-11-20',
     response:'Non vérifiée', source:'Source fictive de recette',
     status:i===0?'À rappeler':i===2?'Non intéressé':'En attente de retour', next_action:'Rappeler, date à préciser',
+    campaign_status: recruitmentCampaignStatuses[i%4].value,
+    first_email:'yes',first_call:i%2?'yes':'no',recall_requested:i%2?'yes':'no',
+    second_email:i%3?'no':'yes',first_follow_up:'no',
   }))
 for(const r of rows) await importRecruitment(db,r,'fixture@example.test')
 const {publicKey,privateKey}=await generateKeyPair('RS256')
@@ -74,7 +78,7 @@ else {
       await page.setViewportSize({width,height:1000})
       await page.goto(url)
       await expect(page.locator('[data-recruitment-card]')).toHaveCount(rows.length)
-      for (const badge of await page.locator('[data-status="Non intéressé"] .recruitment-badge').all()) {
+      for (const badge of await page.locator('[data-campaign-status="abandoned"] .recruitment-badge').all()) {
         await expect(badge).toHaveCSS('background-color', 'rgb(180, 35, 24)')
         await expect(badge).toHaveCSS('color', 'rgb(255, 255, 255)')
       }
@@ -87,30 +91,57 @@ else {
       if([390,1440].includes(width)) {
         await page.screenshot({path:join(output,`recrutement-${width}.png`),fullPage:false})
         await page.locator('details').first().screenshot({path:join(output,`fiche-${width}.png`)})
+        await first.click()
+        await page.locator('.recruitment-list').scrollIntoViewIfNeeded()
+        await page.screenshot({path:join(output,`etapes-${width}.png`),fullPage:false})
       }
       await page.locator('#recruitment-search').fill(rows[0].id)
       await expect(page.locator('[data-recruitment-card]:visible')).toHaveCount(1)
       await page.locator('#recruitment-search').fill('aucun-contact-correspondant')
       await expect(page.locator('[data-recruitment-card]:visible')).toHaveCount(0)
       await page.locator('#recruitment-search').fill('')
-      await page.locator('#recruitment-status').selectOption('À rappeler')
-      await expect(page.locator('[data-recruitment-card]:visible')).toHaveCount(rows.filter(r=>r.status==='À rappeler').length)
+      for (const group of recruitmentCampaignStatuses) {
+        await page.locator('#recruitment-campaign-status').selectOption(group.value)
+        await expect(page.locator('[data-recruitment-card]:visible')).toHaveCount(rows.filter(r=>(recruitmentStopped(r)?'abandoned':r.campaign_status||'')===group.value).length)
+      }
+      await page.locator('#recruitment-campaign-status').selectOption('all')
+      await page.locator('[data-category-filter="abandoned"]').click()
+      await expect(page.locator('#recruitment-campaign-status')).toHaveValue('abandoned')
+      await page.locator('[data-category-filter="abandoned"]').click()
+      const actions = {
+        active: r=>['to_contact','in_progress'].includes(r.campaign_status),
+        first_call:r=>r.first_call==='no',
+        recall:r=>r.recall_requested==='yes',
+        second_email:r=>r.second_email==='no',
+        follow_up:r=>r.second_email==='yes'&&r.first_follow_up==='no',
+      }
+      for (const [action, matches] of Object.entries(actions)) {
+        await page.locator('#recruitment-action').selectOption(action)
+        await expect(page.locator('[data-campaign-status="abandoned"]:visible')).toHaveCount(0)
+        await expect(page.locator('[data-status="Non intéressé"]:visible')).toHaveCount(0)
+        await expect(page.locator('[data-recruitment-card]:visible')).toHaveCount(rows.filter(r=>!recruitmentStopped(r)&&matches(r)).length)
+      }
     }
     await page.goto(url)
     const firstForm=page.locator('[data-recruitment-form]').first()
     await page.locator('summary').first().click()
     await firstForm.locator('[name=notes]').fill('Note de recette locale uniquement')
+    await firstForm.locator('[name=campaign_status]').selectOption('abandoned')
+    await firstForm.locator('[name=recall_requested]').selectOption('yes')
     await firstForm.getByRole('button',{name:'Enregistrer la fiche'}).click()
     await expect(page.locator('details').first()).not.toHaveAttribute('open','')
-    const saved=(await listRecruitment(db))[0]
+    const saved=(await listRecruitment(db)).find(c=>c.id===rows[0].id)
     assert.equal(saved.notes,'Note de recette locale uniquement')
+    assert.equal(saved.campaign_status,'abandoned')
+    assert.equal(saved.recall_requested,'yes')
+    assert.equal(saved.follow_up_on,'')
     assert.equal(saved.version,2)
     // Stale update and cross-site writes cannot modify a contact.
     const stale=await page.request.patch(origin+'/api/interne/recrutement',{headers:{Origin:origin},data:{id:saved.id,version:1,contact:saved}})
     assert.equal(stale.status(),409)
     const cross=await page.request.patch(origin+'/api/interne/recrutement',{headers:{Origin:'https://external.example'},data:{id:saved.id,version:2,contact:saved}})
     assert.equal(cross.status(),403)
-    assert.equal((await listRecruitment(db))[0].version,2)
+    assert.equal((await listRecruitment(db)).find(c=>c.id===saved.id).version,2)
     assert.deepEqual(errors,[])
     console.log(`Recette OK : ${rows.length} contacts, 7 largeurs, recherche, filtre, clavier, sauvegarde relue, concurrence, accès privé. Captures : ${output}`)
   } finally {await browser.close();server.stop(true);sql.close()}
