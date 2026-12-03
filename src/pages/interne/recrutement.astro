@@ -32,7 +32,8 @@ const displayStatus = (c: RecruitmentContact) => recruitmentCampaignStatuses.fin
       <div class="recruitment-legend" aria-label="Bilan et filtres de la prospection">
         <p><strong>{contacts.length}</strong> contacts</p>
         {recruitmentCampaignStatuses.map(group => <button type="button" class="recruitment-category" data-category-filter={group.value} data-color={group.color} aria-pressed="false">
-          <strong>{contacts.filter(c => displayStatus(c).value === group.value).length}</strong> {group.label}
+          <span class="recruitment-status-dot" aria-hidden="true"></span>
+          <span><strong>{contacts.filter(c => displayStatus(c).value === group.value).length}</strong> {group.label}</span>
         </button>)}
       </div>
       <p class="recruitment-hint">Jaune : à contacter · Orange : en cours · Rouge : abandon, ne plus solliciter. « À vérifier » signifie que l’information n’est pas encore renseignée, pas que l’étape n’a pas eu lieu. Aucun classement n’est automatique.</p>
@@ -62,7 +63,7 @@ const displayStatus = (c: RecruitmentContact) => recruitmentCampaignStatuses.fin
             <span class="recruitment-name"><strong>{c.establishment}</strong><span class="recruitment-meta">{c.id} · {c.city || 'Commune à confirmer'}</span><span class="recruitment-meta">{c.contact || 'Interlocuteur à confirmer'}</span></span>
             {recruitmentSteps.map(s => <span class="recruitment-step" data-step={s.field} data-completed={c[s.field]} aria-label={`${s.label} : ${stepLabel(c[s.field])}`}><span class="recruitment-mobile-label">{s.label}</span>{stepLabel(c[s.field])}</span>)}
             <span class="recruitment-summary-action"><span class="recruitment-mobile-label">Prochaine action</span>{recruitmentNextAction(c)}</span>
-            <span><span class="recruitment-mobile-label">Statut de prospection</span><span class="recruitment-badge" data-color={displayStatus(c).color}>{displayStatus(c).label}</span></span>
+            <span><span class="recruitment-mobile-label">Statut de prospection</span><span class="recruitment-badge" data-color={displayStatus(c).color}><span class="recruitment-status-dot" aria-hidden="true"></span><span>{displayStatus(c).label}</span></span></span>
           </summary>
           <div class="recruitment-body">
             <p>{c.contact || 'Interlocuteur à confirmer'} · {c.email || 'E-mail non renseigné'}<br />{c.phone || 'Téléphone non renseigné'}</p>
@@ -109,13 +110,14 @@ const displayStatus = (c: RecruitmentContact) => recruitmentCampaignStatuses.fin
   .recruitment header p { margin-top: var(--s-lie); }
   .recruitment-hint, .recruitment-meta { font-size: var(--t-note); }
   .recruitment-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-  .recruitment-category { border: 2px solid var(--category-color); background: var(--category-bg); color: #111; border-radius: .4rem; padding: .6rem; font: inherit; font-size: var(--t-note); cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
+  .recruitment-category { display: inline-flex; align-items: center; gap: .6rem; border: 1px solid #657b74; background: #fff; color: #111; border-radius: .4rem; padding: .6rem; font: inherit; font-size: var(--t-note); cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
   .recruitment-category[aria-pressed="true"] { outline: 3px solid #111; outline-offset: 2px; }
   .recruitment-category:focus-visible { outline: 3px solid #00382d; outline-offset: 3px; }
-  .recruitment [data-color="yellow"] { --category-color: #997600; --category-bg: #fff0a3; }
-  .recruitment [data-color="orange"] { --category-color: #c65314; --category-bg: #ffe0ca; }
-  .recruitment [data-color="red"] { --category-color: #b42318; --category-bg: #ffe0dd; }
-  .recruitment [data-color="unverified"] { --category-color: #657b74; --category-bg: #fff; }
+  .recruitment [data-color="yellow"] { --status-dot: #f8c702; --status-dot-border: #997600; }
+  .recruitment [data-color="orange"] { --status-dot: #fc5e27; --status-dot-border: #c65314; }
+  .recruitment [data-color="red"] { --status-dot: #b42318; --status-dot-border: #b42318; }
+  .recruitment [data-color="unverified"] { --status-dot: #fff; --status-dot-border: #657b74; }
+  .recruitment-status-dot { display: inline-block; flex: 0 0 1.25rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--status-dot); border: 2px solid var(--status-dot-border); }
   .recruitment-filters, .recruitment-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; }
   .recruitment label { display: grid; align-content: start; gap: .35rem; min-width: 0; }
   .recruitment input, .recruitment select, .recruitment textarea { width: 100%; min-width: 0; padding: .65rem; background: white; color: #111; border: 1px solid #657b74; border-radius: .3rem; font: inherit; font-size: var(--t-note); }
@@ -135,8 +137,7 @@ const displayStatus = (c: RecruitmentContact) => recruitmentCampaignStatuses.fin
   .recruitment-meta { display: block; margin-top: .35rem; }
   .recruitment-mobile-label { display: none; }
   .recruitment-step[data-completed="yes"] { font-weight: 600; }
-  .recruitment-badge { display: inline-block; background: var(--category-bg); border: 1px solid var(--category-color); border-radius: .3rem; padding: .3rem .6rem; font-size: var(--t-note); color: #111; }
-  .recruitment-badge[data-color="red"] { background: #b42318; color: #fff; }
+  .recruitment-badge { display: inline-flex; align-items: flex-start; gap: .5rem; font-size: var(--t-note); color: #111; }
   .recruitment-body { padding: 1rem; border-top: 1px solid #00382d30; display: grid; gap: 1rem; }
   .recruitment-body blockquote { border-left: 4px solid #00382d; padding: 1rem; margin: 0; white-space: pre-wrap; font-size: var(--t-note); }
   .recruitment-warning { background: #fff4d0; padding: 1rem; font-size: var(--t-note); white-space: pre-wrap; }

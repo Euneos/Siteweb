@@ -35,7 +35,10 @@ restent disponibles et facultatives dans la fiche.
 
 Le nouveau `campaign_status` est indépendant du `status` historique et de toute
 candidature NocoDB : `to_contact` (jaune), `in_progress` (orange), `abandoned` (rouge),
-vide (à vérifier). Le motif de l’abandon se précise dans les notes existantes.
+vide (à vérifier). Chaque statut est représenté par une pastille ronde de 20 px
+minimum avec son libellé à côté, sur les fiches et les compteurs : jaune, orange,
+rouge, ou cercle vide pour les statuts à vérifier. Le motif de l’abandon se précise
+dans les notes existantes.
 La migration est strictement additive, sans requalification des données existantes.
 Ni une absence de date ni un envoi ne permettent de déduire une étape ou un intérêt.
 

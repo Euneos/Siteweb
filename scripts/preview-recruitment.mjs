@@ -78,9 +78,15 @@ else {
       await page.setViewportSize({width,height:1000})
       await page.goto(url)
       await expect(page.locator('[data-recruitment-card]')).toHaveCount(rows.length)
-      for (const badge of await page.locator('[data-campaign-status="abandoned"] .recruitment-badge').all()) {
-        await expect(badge).toHaveCSS('background-color', 'rgb(180, 35, 24)')
-        await expect(badge).toHaveCSS('color', 'rgb(255, 255, 255)')
+      const dotColors = { yellow: 'rgb(248, 199, 2)', orange: 'rgb(252, 94, 39)', red: 'rgb(180, 35, 24)', unverified: 'rgb(255, 255, 255)' }
+      for (const [color, background] of Object.entries(dotColors)) {
+        for (const dot of await page.locator(`[data-color="${color}"] > .recruitment-status-dot`).all()) {
+          await expect(dot).toHaveCSS('background-color', background)
+          await expect(dot).toHaveCSS('border-radius', '50%')
+          await expect(dot).toHaveAttribute('aria-hidden', 'true')
+          const box = await dot.boundingBox()
+          assert(box && box.width >= 20 && box.width === box.height, 'visible circular status dot')
+        }
       }
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'closed horizontal overflow')
       const first=page.locator('summary').first()
