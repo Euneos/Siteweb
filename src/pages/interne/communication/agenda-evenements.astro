@@ -528,8 +528,8 @@ const preview = internalEnvironment(Astro.locals).EVENT_AGENDA_PREVIEW === 'true
     background: #ededed;
   }
   .agenda-month--past,
-  .agenda-event--past {
-    filter: grayscale(1);
+  .agenda-month:not(.agenda-month--past) .agenda-event--past {
+    filter: grayscale(1) opacity(0.82);
   }
   .agenda-month-heading {
     display: flex;
