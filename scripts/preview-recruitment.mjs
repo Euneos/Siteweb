@@ -8,7 +8,7 @@ import { Database } from 'bun:sqlite'
 import { App } from 'astro/app'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import { chromium, expect } from '@playwright/test'
-import { recruitmentFields, recruitmentCampaignStatuses, recruitmentDisplayStatus, recruitmentStopped, importRecruitment, listRecruitment } from '../src/lib/recruitment.ts'
+import { recruitmentFields, recruitmentCampaignStatuses, recruitmentDisplayStatuses, recruitmentDisplayStatus, recruitmentStopped, sortRecruitmentActions, importRecruitment, listRecruitment } from '../src/lib/recruitment.ts'
 const sql = new Database(':memory:')
 sql.exec(await readFile(new URL('../migrations/interne/0031_recruitment_campaign.sql',import.meta.url),'utf8'))
 sql.exec(await readFile(new URL('../migrations/interne/0032_recruitment_steps.sql',import.meta.url),'utf8'))
@@ -78,6 +78,12 @@ else {
       await page.setViewportSize({width,height:1000})
       await page.goto(url)
       await expect(page.locator('[data-recruitment-card]')).toHaveCount(rows.length)
+      assert.deepEqual(await page.locator('[data-recruitment-form]').evaluateAll(forms=>forms.map(f=>f.dataset.id)),sortRecruitmentActions(rows).map(r=>r.id))
+      for (const card of await page.locator('[data-recruitment-card]').all()) {
+        await expect(card).toHaveCSS('border-left-width','5px')
+        const color = await card.getAttribute('data-color')
+        await expect(card).toHaveCSS('border-left-color',({green:'rgb(22, 128, 60)',orange:'rgb(252, 94, 39)',yellow:'rgb(248, 199, 2)',red:'rgb(180, 35, 24)'})[color])
+      }
       for (const step of await page.locator('[data-step][data-completed="yes"]').all())
         await expect(step).toContainText('✅ Oui')
       for (const step of await page.locator('[data-step]:not([data-completed="yes"])').all())
@@ -85,7 +91,7 @@ else {
       for (const step of await page.locator('[data-step][data-completed=""] [data-step-value]').all())
         await expect(step).toHaveText('')
       await expect(page.locator('.recruitment')).not.toContainText('À vérifier')
-      const dotColors = { yellow: 'rgb(248, 199, 2)', orange: 'rgb(252, 94, 39)', red: 'rgb(180, 35, 24)', unverified: 'rgb(255, 255, 255)' }
+      const dotColors = { green: 'rgb(22, 128, 60)', yellow: 'rgb(248, 199, 2)', orange: 'rgb(252, 94, 39)', red: 'rgb(180, 35, 24)', unverified: 'rgb(255, 255, 255)' }
       for (const [color, background] of Object.entries(dotColors)) {
         for (const dot of await page.locator(`[data-color="${color}"] > .recruitment-status-dot`).all()) {
           await expect(dot).toHaveCSS('background-color', background)
@@ -113,7 +119,7 @@ else {
       await page.locator('#recruitment-search').fill('aucun-contact-correspondant')
       await expect(page.locator('[data-recruitment-card]:visible')).toHaveCount(0)
       await page.locator('#recruitment-search').fill('')
-      for (const group of recruitmentCampaignStatuses.filter(s=>s.value)) {
+      for (const group of recruitmentDisplayStatuses) {
         await page.locator('#recruitment-campaign-status').selectOption(group.value)
         await expect(page.locator('[data-recruitment-card]:visible')).toHaveCount(rows.filter(r=>recruitmentDisplayStatus(r).value===group.value).length)
       }
@@ -122,7 +128,7 @@ else {
       await expect(page.locator('#recruitment-campaign-status')).toHaveValue('abandoned')
       await page.locator('[data-category-filter="abandoned"]').click()
       const actions = {
-        active: r=>['to_contact','in_progress'].includes(recruitmentDisplayStatus(r).value),
+        active: r=>['priority','to_contact','in_progress'].includes(recruitmentDisplayStatus(r).value),
         first_call:r=>r.first_call==='no',
         recall:r=>r.recall_requested==='yes',
         second_email:r=>r.second_email==='no',
@@ -137,13 +143,14 @@ else {
     }
     await page.goto(url)
     const firstForm=page.locator('[data-recruitment-form]').first()
+    const savedId=await firstForm.getAttribute('data-id')
     await page.locator('summary').first().click()
     await firstForm.locator('[name=notes]').fill('Note de recette locale uniquement')
     await firstForm.locator('[name=campaign_status]').selectOption('abandoned')
     await firstForm.locator('[name=recall_requested]').selectOption('yes')
     await firstForm.getByRole('button',{name:'Enregistrer la fiche'}).click()
     await expect(page.locator('details').first()).not.toHaveAttribute('open','')
-    const saved=(await listRecruitment(db)).find(c=>c.id===rows[0].id)
+    const saved=(await listRecruitment(db)).find(c=>c.id===savedId)
     assert.equal(saved.notes,'Note de recette locale uniquement')
     assert.equal(saved.campaign_status,'abandoned')
     assert.equal(saved.recall_requested,'yes')

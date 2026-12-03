@@ -2,7 +2,7 @@
 export const prerender = false
 import InternalLayout from '../../layouts/InternalLayout.astro'
 import { getInternalContext, privateHeaders } from '../../lib/internal-context'
-import { listRecruitment, recruitmentStatuses, recruitmentCampaignStatuses, recruitmentSteps, recruitmentStopped, recruitmentNextAction, recruitmentDisplayStatus, sortRecruitmentActions, type RecruitmentContact } from '../../lib/recruitment'
+import { listRecruitment, recruitmentStatuses, recruitmentCampaignStatuses, recruitmentDisplayStatuses, recruitmentSteps, recruitmentStopped, recruitmentNextAction, recruitmentDisplayStatus, sortRecruitmentActions, type RecruitmentContact } from '../../lib/recruitment'
 const context = await getInternalContext(Astro.request, Astro.locals)
 if (context instanceof Response) return context
 for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value)
@@ -20,7 +20,7 @@ const dateFields = ['sent_on', 'last_contact_on', 'follow_up_on']
 const longFields = ['call_report', 'notes', 'vigilance', 'source', 'next_action']
 const stepLabel = (s: string) => s === 'yes' ? '✅ Oui' : s === 'no' ? 'Non' : ''
 const displayStatus = recruitmentDisplayStatus
-const visibleStatuses = recruitmentCampaignStatuses.filter(s => s.value)
+const visibleStatuses = recruitmentDisplayStatuses
 const contactLabel = (c: RecruitmentContact) => ['Identité à confirmer', 'Interlocuteur à confirmer'].includes(c.contact) ? '' : c.contact
 ---
 <InternalLayout title="Campagne de recrutement WISE-UP" current="recrutement" identity={context.identity} space="organisation" wide>
@@ -38,13 +38,13 @@ const contactLabel = (c: RecruitmentContact) => ['Identité à confirmer', 'Inte
           <span><strong>{contacts.filter(c => displayStatus(c).value === group.value).length}</strong> {group.label}</span>
         </button>)}
       </div>
-      <p class="recruitment-hint">Jaune : à contacter · Orange : en cours · Rouge : abandon, ne plus solliciter. Une case vide signifie qu’aucune information n’est renseignée. Les prochaines actions sont proposées selon les étapes connues ; elles ne prouvent pas qu’une étape manquante n’a pas eu lieu. Le statut choisi manuellement reste prioritaire.</p>
+      <p class="recruitment-hint">Vert : meilleurs contacts, désignés par Charlotte · Orange : échanges en cours · Jaune : à contacter ou à joindre · Rouge : abandon, ne plus solliciter. Le vert exprime une priorité de suivi, pas un accord de participation. Une case vide signifie qu’aucune information n’est renseignée. Une tentative d’appel sans échange ne suffit pas à passer en orange.</p>
       <div class="recruitment-filters">
         <label>Rechercher<input type="search" id="recruitment-search" placeholder="Établissement, ville, contact, identifiant…" /></label>
         <label>Statut de prospection<select id="recruitment-campaign-status"><option value="all">Tous</option>{visibleStatuses.map(s => <option value={s.value}>{s.label}</option>)}</select></label>
         <label>Étape / action<select id="recruitment-action">
           <option value="">Toutes</option>
-          <option value="active">À contacter / en cours (hors abandons)</option>
+          <option value="active">Tous les contacts hors abandons</option>
           <option value="first_call">1er appel à faire</option>
           <option value="recall">Rappel demandé : oui</option>
           <option value="second_email">2e email non envoyé</option>
@@ -52,7 +52,7 @@ const contactLabel = (c: RecruitmentContact) => ['Identité à confirmer', 'Inte
         </select></label>
       </div>
       <p id="recruitment-count" role="status">{contacts.length} contacts affichés</p>
-      <p class="recruitment-hint">Plusieurs contacts peuvent concerner le même établissement : ces chiffres ne sont pas un nombre d’établissements. Ordre : date de relance si renseignée, sinon dernier échange ou envoi, du plus ancien au plus récent ; sans date en dernier. Aucun rappel ne nécessite une date.</p>
+      <p class="recruitment-hint">Ordre : Jolimont et Jean-Vernant en tête, puis les échanges en cours (retour attendu, puis appel ou envoi à poursuivre), les contacts avec un premier email envoyé, ceux sans étape renseignée, et les abandons en dernier. Dans chaque groupe, les dates les plus anciennes passent en premier ; sans date en dernier. Plusieurs contacts peuvent concerner le même établissement : ces chiffres ne sont pas un nombre d’établissements. Aucun rappel ne nécessite une date.</p>
       {!contacts.length && <p>Le tableau est prêt. Aucun contact n’a encore été importé.</p>}
       <div class="recruitment-list">
         <div class="recruitment-columns" aria-hidden="true">
@@ -60,7 +60,7 @@ const contactLabel = (c: RecruitmentContact) => ['Identité à confirmer', 'Inte
           {recruitmentSteps.map(s => <span>{s.label}</span>)}
           <span>Prochaine action</span><span>Statut</span>
         </div>
-        {contacts.map(c => <details class="recruitment-card" data-recruitment-card data-status={c.status} data-campaign-status={displayStatus(c).value} data-stopped={String(recruitmentStopped(c))} data-first-call={c.first_call} data-recall={c.recall_requested} data-second-email={c.second_email} data-follow-up={c.first_follow_up} data-search={[c.id,c.establishment,c.city,c.contact,c.email,c.next_action,c.call_report,c.notes].join(' ')}>
+        {contacts.map(c => <details class="recruitment-card" data-recruitment-card data-color={displayStatus(c).color} data-status={c.status} data-campaign-status={displayStatus(c).value} data-stopped={String(recruitmentStopped(c))} data-first-call={c.first_call} data-recall={c.recall_requested} data-second-email={c.second_email} data-follow-up={c.first_follow_up} data-search={[c.id,c.establishment,c.city,c.contact,c.email,c.next_action,c.call_report,c.notes].join(' ')}>
           <summary>
             <span class="recruitment-name"><strong>{c.establishment}</strong><span class="recruitment-meta">{c.id}{c.city && ` · ${c.city}`}</span>{contactLabel(c) && <span class="recruitment-meta">{contactLabel(c)}</span>}</span>
             {recruitmentSteps.map(s => <span class="recruitment-step" data-step={s.field} data-completed={c[s.field]} aria-label={`${s.label} : ${stepLabel(c[s.field]) || 'non renseigné'}`}><span class="recruitment-mobile-label">{s.label}</span><span data-step-value>{stepLabel(c[s.field])}</span></span>)}
@@ -116,6 +116,7 @@ const contactLabel = (c: RecruitmentContact) => ['Identité à confirmer', 'Inte
   .recruitment-category[aria-pressed="true"] { outline: 3px solid #111; outline-offset: 2px; }
   .recruitment-category:focus-visible { outline: 3px solid #00382d; outline-offset: 3px; }
   .recruitment [data-color="yellow"] { --status-dot: #f8c702; --status-dot-border: #997600; }
+  .recruitment [data-color="green"] { --status-dot: #16803c; --status-dot-border: #126530; }
   .recruitment [data-color="orange"] { --status-dot: #fc5e27; --status-dot-border: #c65314; }
   .recruitment [data-color="red"] { --status-dot: #b42318; --status-dot-border: #b42318; }
   .recruitment [data-color="unverified"] { --status-dot: #fff; --status-dot-border: #657b74; }
@@ -129,7 +130,7 @@ const contactLabel = (c: RecruitmentContact) => ['Identité à confirmer', 'Inte
   .recruitment-columns, .recruitment-card summary { display: grid; grid-template-columns: minmax(0,2fr) repeat(5,minmax(0,.8fr)) minmax(0,1.5fr) minmax(0,1fr); gap: .6rem; padding: 1rem; align-items: start; font-size: var(--t-note); }
   .recruitment-columns { font-weight: 600; overflow-wrap: anywhere; }
   .recruitment-card { background: white; border: 1px solid #00382d40; border-radius: .5rem; min-width: 0; overflow-wrap: anywhere; }
-  .recruitment-card[data-campaign-status="abandoned"] { border-left: 5px solid #b42318; }
+  .recruitment-card { border-left: 5px solid var(--status-dot); }
   .recruitment-card[hidden] { display: none; }
   .recruitment-card summary { cursor: pointer; }
   .recruitment-card summary::before { content: none; }

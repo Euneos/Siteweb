@@ -10,7 +10,7 @@ function filter() {
     card.hidden = !normalize(card.dataset.search ?? '').includes(normalize(search?.value ?? ''))
       || Boolean(status && status.value !== 'all' && card.dataset.campaignStatus !== status.value)
       || Boolean(action?.value && card.dataset.stopped === 'true')
-      || Boolean(action?.value === 'active' && !['to_contact', 'in_progress'].includes(card.dataset.campaignStatus ?? ''))
+      || Boolean(action?.value === 'active' && !['priority', 'to_contact', 'in_progress'].includes(card.dataset.campaignStatus ?? ''))
       || Boolean(action?.value === 'first_call' && card.dataset.firstCall !== 'no')
       || Boolean(action?.value === 'recall' && card.dataset.recall !== 'yes')
       || Boolean(action?.value === 'second_email' && card.dataset.secondEmail !== 'no')

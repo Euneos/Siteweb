@@ -7,6 +7,15 @@ export const recruitmentCampaignStatuses = [
   { value: 'abandoned', label: 'Abandon', color: 'red' },
   { value: '', label: '', color: 'unverified' },
 ] as const
+// Explicit priorities requested by Charlotte, not inferred interest or acceptance.
+// Presentation only: no campaign decision or historical field is rewritten.
+const recruitmentPriorityIds = ['PROS-0006', 'PROS-0004']
+export const recruitmentDisplayStatuses = [
+  { value: 'priority', label: 'Contact prioritaire', color: 'green' },
+  recruitmentCampaignStatuses[1],
+  recruitmentCampaignStatuses[0],
+  recruitmentCampaignStatuses[2],
+] as const
 export const recruitmentSteps = [
   { field: 'first_email', label: '1er email envoyé' },
   { field: 'first_call', label: '1er appel effectué' },
@@ -99,15 +108,26 @@ export function recruitmentNextAction(c: RecruitmentContact) {
 /** Presentation only: an action recommendation is never proof a step did/didn't occur. */
 export function recruitmentDisplayStatus(c: RecruitmentContact) {
   const value = recruitmentStopped(c) ? 'abandoned'
+    : recruitmentPriorityIds.includes(c.id) ? 'priority'
     : c.campaign_status || (
-      [c.first_call, c.recall_requested, c.second_email, c.first_follow_up].includes('yes')
+      [c.recall_requested, c.second_email, c.first_follow_up].includes('yes')
+        || (c.first_call === 'yes' && ['Brochure à envoyer', 'En attente de retour', 'Intéressé'].includes(c.status))
         ? 'in_progress' : 'to_contact'
-    )
-  return recruitmentCampaignStatuses.find(s => s.value === value)!
+     )
+  return recruitmentDisplayStatuses.find(s => s.value === value)!
 }
 export function sortRecruitmentActions(contacts: RecruitmentContact[]) {
   const date = (c: RecruitmentContact) => c.follow_up_on || c.last_contact_on || c.sent_on || '9999-12-31'
-  return [...contacts].sort((a, b) => date(a).localeCompare(date(b)) || a.id.localeCompare(b.id))
+  const rank = (c: RecruitmentContact) => {
+    const status = recruitmentDisplayStatus(c).value
+    if (status === 'priority') return 0
+    if (status === 'in_progress') return c.second_email === 'yes' || c.status === 'En attente de retour' ? 1 : 2
+    if (status === 'abandoned') return 5
+    return c.first_email === 'yes' ? 3 : 4
+  }
+  return [...contacts].sort((a, b) => rank(a) - rank(b)
+    || (rank(a) === 0 ? recruitmentPriorityIds.indexOf(a.id) - recruitmentPriorityIds.indexOf(b.id) : 0)
+    || date(a).localeCompare(date(b)) || a.id.localeCompare(b.id))
 }
 /** Import additive only. Existing rows are never overwritten or silently merged. */
 export async function importRecruitment(db: WorkspaceDatabase, input: unknown, actor: string) {

@@ -40,8 +40,8 @@ Le nouveau `campaign_status` est indépendant du `status` historique et de toute
 candidature NocoDB : `to_contact` (jaune), `in_progress` (orange), `abandoned` (rouge),
 vide (pas de statut manuel). Chaque statut est représenté par une pastille ronde de 20 px
 minimum avec son libellé à côté, sur les fiches et les compteurs : jaune, orange,
-rouge. Sans choix manuel, l’affichage propose « En cours » après un appel tenté
-ou une étape ultérieure connue, sinon « À contacter » ; il ne réécrit pas le champ.
+rouge. Sans choix manuel, l’affichage propose une catégorie selon le suivi connu,
+avec la règle de classement du 03/12 décrite ci-dessous ; il ne réécrit pas le champ.
 Le motif de l’abandon se précise
 dans les notes existantes.
 La migration est strictement additive, sans requalification des données existantes.
@@ -57,7 +57,24 @@ Compteurs cliquables et filtres par statut et étape ; tous les filtres d’acti
 excluent les abandons et les anciens « Non intéressé ». Ces derniers restent rouges
 sans réécriture du statut historique. « Ne plus solliciter » prime à l’écran sur
 une ancienne prochaine action, conservée dans la fiche. Aucun envoi automatique.
-Tri par échéance facultative, sinon dernier échange/envoi, sans date en dernier.
+Depuis la demande de Charlotte du 03/12, tri par groupes :
+1. Contacts prioritaires explicitement désignés par Charlotte : `PROS-0006`, puis
+   `PROS-0004` (vert). Ce choix de présentation n’est ni un intérêt confirmé par la
+   direction ni une décision de candidature ; les abandons priment toujours.
+2. Échanges en cours (orange) : choix manuel ou étape avancée connue. Un premier
+   appel tenté sans échange établi ne suffit plus ; sans statut manuel, le suivi
+   historique « À rappeler » et sans étape ultérieure reste jaune.
+   Les retours attendus passent avant les appels ou envois restant à poursuivre.
+3. Contacts à joindre avec un premier email confirmé (jaune).
+4. Autres contacts à contacter (jaune), sans supposer un envoi depuis une date importée.
+5. Abandons et anciens « Non intéressé » (rouge).
+
+Chaque fiche conserve son fond blanc et porte un trait gauche de 5 px dans la
+couleur du groupe, également indiquée par un libellé et une pastille. Les filtres
+et compteurs incluent le groupe vert. Aucun schéma ni donnée n’est réécrit :
+les deux priorités sont une configuration de présentation explicite par identifiant.
+Dans chaque groupe hors priorités, tri par échéance facultative, sinon dernier
+échange/envoi, sans date en dernier.
 Les anciens clients qui omettent les nouveaux champs les préservent à l’enregistrement.
 
 `bun test tests/recruitment.test.ts`, `bun run test`, `bun run build`.

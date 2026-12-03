@@ -94,6 +94,34 @@ test('both new and legacy refusals stop solicitation; oldest action first', () =
   ] as any
   expect(sortRecruitmentActions(rows).map(c=>c.id)).toEqual(['PROS-0002','PROS-0001','PROS-0003'])
 })
+test('explicit priorities, advanced contacts, emailed contacts, empty contacts, then refusals; no mutation', () => {
+  const row = {...exampleRecruitment(), version:1} as any
+  const rows = [
+    {...row,id:'PROS-0001',status:'Non intéressé',first_email:'yes'},
+    {...row,id:'PROS-0002',first_email:'yes',sent_on:'2026-11-15'},
+    {...row,id:'PROS-0003',status:'À rappeler',first_email:'yes',first_call:'yes',sent_on:'2026-11-01'},
+    {...row,id:'PROS-0004'},
+    {...row,id:'PROS-0005',first_email:'yes',first_call:'yes',second_email:'yes'},
+    {...row,id:'PROS-0006'},
+    {...row,id:'PROS-0007',sent_on:''},
+    {...row,id:'PROS-0008',campaign_status:'abandoned'},
+    {...row,id:'PROS-0009',first_email:'yes',first_call:'yes',second_email:'yes',sent_on:'2026-11-01'},
+  ]
+  const before = JSON.stringify(rows)
+  expect(sortRecruitmentActions(rows).map(c=>c.id)).toEqual([
+    'PROS-0006','PROS-0004','PROS-0009','PROS-0005',
+    'PROS-0003','PROS-0002','PROS-0007','PROS-0001','PROS-0008',
+  ])
+  expect(recruitmentDisplayStatus(rows[2]).color).toBe('yellow')
+  expect(recruitmentDisplayStatus(rows[3]).color).toBe('green')
+  expect(recruitmentDisplayStatus({...rows[3],status:'Non intéressé'}).color).toBe('red')
+  expect(recruitmentDisplayStatus({...rows[5],campaign_status:'abandoned'}).color).toBe('red')
+  expect(JSON.stringify(rows)).toBe(before)
+  expect(sortRecruitmentActions([
+    {...row,id:'PROS-0011',campaign_status:'in_progress',status:'À rappeler',recall_requested:'yes',sent_on:'2026-01-01'},
+    {...row,id:'PROS-0013',campaign_status:'in_progress',second_email:'yes'},
+  ]).map(c=>c.id)).toEqual(['PROS-0013','PROS-0011'])
+})
 test('recommended next action follows known steps, keeps precise team instructions and never rewrites data', () => {
   const base = {...exampleRecruitment(),next_action:'Attendre / vérifier la réponse'} as any
   const cases = [
