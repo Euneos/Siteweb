@@ -2,7 +2,7 @@ import { test, expect } from 'bun:test'
 import { Database } from 'bun:sqlite'
 import { readFileSync } from 'node:fs'
 import type { WorkspaceDatabase } from '../src/lib/internal-workspace'
-import { recruitmentFields, recruitmentProgressFields, recruitmentCampaignStatuses, recruitmentStopped, recruitmentNextAction, sortRecruitmentActions, parseRecruitment, recruitmentId, importRecruitment, listRecruitment, saveRecruitment, readRecruitment } from '../src/lib/recruitment'
+import { recruitmentFields, recruitmentProgressFields, recruitmentCampaignStatuses, recruitmentStopped, recruitmentNextAction, recruitmentDisplayStatus, sortRecruitmentActions, parseRecruitment, recruitmentId, importRecruitment, listRecruitment, saveRecruitment, readRecruitment } from '../src/lib/recruitment'
 function fixture() {
   const sql = new Database(':memory:')
   sql.exec(readFileSync('migrations/interne/0031_recruitment_campaign.sql', 'utf8'))
@@ -93,4 +93,27 @@ test('both new and legacy refusals stop solicitation; oldest action first', () =
     {id:'PROS-0003', follow_up_on:'',last_contact_on:'',sent_on:''},
   ] as any
   expect(sortRecruitmentActions(rows).map(c=>c.id)).toEqual(['PROS-0002','PROS-0001','PROS-0003'])
+})
+test('recommended next action follows known steps, keeps precise team instructions and never rewrites data', () => {
+  const base = {...exampleRecruitment(),next_action:'Attendre / vérifier la réponse'} as any
+  const cases = [
+    [{}, 'Prendre contact', 'to_contact'],
+    [{first_email:'no'}, 'Envoyer le 1er email', 'to_contact'],
+    [{first_email:'yes'}, 'Appeler l’établissement', 'to_contact'],
+    [{first_email:'yes',first_call:'yes'}, 'Reprendre contact pour la suite', 'in_progress'],
+    [{first_call:'yes',recall_requested:'yes'}, 'Rappeler l’établissement', 'in_progress'],
+    [{first_call:'yes',second_email:'no'}, 'Envoyer le 2e email', 'in_progress'],
+    [{second_email:'yes'}, 'Prévoir la 1re relance', 'in_progress'],
+    [{second_email:'yes',first_follow_up:'no'}, 'Faire la 1re relance', 'in_progress'],
+    [{second_email:'yes',first_follow_up:'yes'}, 'Attendre la réponse à la relance', 'in_progress'],
+    [{campaign_status:'abandoned'}, 'Ne plus solliciter', 'abandoned'],
+    [{status:'Non intéressé',first_email:'yes'}, 'Ne plus solliciter', 'abandoned'],
+    [{first_email:'yes',campaign_status:'in_progress',next_action:'Attendre le retour de la CPE'}, 'Attendre le retour de la CPE', 'in_progress'],
+  ] as const
+  for (const [changes,action,status] of cases) {
+    const row={...base,...changes}, before=JSON.stringify(row)
+    expect(recruitmentNextAction(row)).toBe(action)
+    expect(recruitmentDisplayStatus(row).value).toBe(status)
+    expect(JSON.stringify(row)).toBe(before)
+  }
 })

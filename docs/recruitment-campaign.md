@@ -29,17 +29,27 @@ ne pas relancer le même lot à l’aveugle.
 
 Après précision de Charlotte : cinq étapes indépendantes, visibles sur chaque ligne,
 `first_email`, `first_call`, `recall_requested`, `second_email`, `first_follow_up`.
-Chaque étape vaut `yes` / `no` ; la valeur vide signifie « À vérifier » et non « non ».
+Chaque étape vaut `yes` / `no` ; la valeur vide reste visuellement vide et ne signifie pas « non ».
+Les étapes positives sont affichées avec une coche verte « ✅ Oui ».
+Pour `first_call`, oui confirme une tentative d’appel, pas nécessairement un échange :
+le compte rendu conserve le résultat (personne jointe, sans réponse, résultat incertain).
 Le rappel demandé est un simple oui/non, **sans date requise**. Les dates historiques
 restent disponibles et facultatives dans la fiche.
 
 Le nouveau `campaign_status` est indépendant du `status` historique et de toute
 candidature NocoDB : `to_contact` (jaune), `in_progress` (orange), `abandoned` (rouge),
-vide (à vérifier). Chaque statut est représenté par une pastille ronde de 20 px
+vide (pas de statut manuel). Chaque statut est représenté par une pastille ronde de 20 px
 minimum avec son libellé à côté, sur les fiches et les compteurs : jaune, orange,
-rouge, ou cercle vide pour les statuts à vérifier. Le motif de l’abandon se précise
+rouge. Sans choix manuel, l’affichage propose « En cours » après un appel tenté
+ou une étape ultérieure connue, sinon « À contacter » ; il ne réécrit pas le champ.
+Le motif de l’abandon se précise
 dans les notes existantes.
 La migration est strictement additive, sans requalification des données existantes.
+Après demande de Charlotte du 03/12 : aucun « À vérifier » dans le tableau ; les
+cases sans information restent vides. Les prochaines actions sont des propositions
+fondées sur les étapes connues, pas la preuve qu’une étape inconnue n’a pas eu lieu.
+Les instructions précises de l’équipe priment sur les propositions ; le texte
+générique d’import « Attendre / vérifier la réponse » ne bloque pas la progression.
 Ni une absence de date ni un envoi ne permettent de déduire une étape ou un intérêt.
 
 La page affiche les cinq étapes, puis la prochaine action et enfin le statut.

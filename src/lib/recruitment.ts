@@ -5,7 +5,7 @@ export const recruitmentCampaignStatuses = [
   { value: 'to_contact', label: 'À contacter', color: 'yellow' },
   { value: 'in_progress', label: 'En cours', color: 'orange' },
   { value: 'abandoned', label: 'Abandon', color: 'red' },
-  { value: '', label: 'À vérifier', color: 'unverified' },
+  { value: '', label: '', color: 'unverified' },
 ] as const
 export const recruitmentSteps = [
   { field: 'first_email', label: '1er email envoyé' },
@@ -79,8 +79,31 @@ export function recruitmentStopped(c: Pick<RecruitmentContact, 'campaign_status'
 }
 export function recruitmentNextAction(c: RecruitmentContact) {
   if (recruitmentStopped(c)) return 'Ne plus solliciter'
-  if (c.next_action) return c.next_action
-  return 'À préciser'
+  // Keep the team's precise instructions, not the generic placeholder from import.
+  if (c.next_action && !['Attendre / vérifier la réponse', 'Prochaine action à préciser', 'À préciser'].includes(c.next_action.trim()))
+    return c.next_action
+  if (c.recall_requested === 'yes') return 'Rappeler l’établissement'
+  if (c.second_email === 'yes') {
+    if (c.first_follow_up === 'yes') return 'Attendre la réponse à la relance'
+    if (c.first_follow_up === 'no') return 'Faire la 1re relance'
+    return 'Prévoir la 1re relance'
+  }
+  if (c.first_call === 'yes') {
+    if (c.second_email === 'no') return 'Envoyer le 2e email'
+    return 'Reprendre contact pour la suite'
+  }
+  if (c.first_email === 'yes') return 'Appeler l’établissement'
+  if (c.first_email === 'no') return 'Envoyer le 1er email'
+  return 'Prendre contact'
+}
+/** Presentation only: an action recommendation is never proof a step did/didn't occur. */
+export function recruitmentDisplayStatus(c: RecruitmentContact) {
+  const value = recruitmentStopped(c) ? 'abandoned'
+    : c.campaign_status || (
+      [c.first_call, c.recall_requested, c.second_email, c.first_follow_up].includes('yes')
+        ? 'in_progress' : 'to_contact'
+    )
+  return recruitmentCampaignStatuses.find(s => s.value === value)!
 }
 export function sortRecruitmentActions(contacts: RecruitmentContact[]) {
   const date = (c: RecruitmentContact) => c.follow_up_on || c.last_contact_on || c.sent_on || '9999-12-31'

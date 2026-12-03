@@ -2,7 +2,7 @@
 export const prerender = false
 import InternalLayout from '../../layouts/InternalLayout.astro'
 import { getInternalContext, privateHeaders } from '../../lib/internal-context'
-import { listRecruitment, recruitmentStatuses, recruitmentCampaignStatuses, recruitmentSteps, recruitmentStopped, recruitmentNextAction, sortRecruitmentActions, type RecruitmentContact } from '../../lib/recruitment'
+import { listRecruitment, recruitmentStatuses, recruitmentCampaignStatuses, recruitmentSteps, recruitmentStopped, recruitmentNextAction, recruitmentDisplayStatus, sortRecruitmentActions, type RecruitmentContact } from '../../lib/recruitment'
 const context = await getInternalContext(Astro.request, Astro.locals)
 if (context instanceof Response) return context
 for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value)
@@ -18,8 +18,10 @@ const labels = {
 }
 const dateFields = ['sent_on', 'last_contact_on', 'follow_up_on']
 const longFields = ['call_report', 'notes', 'vigilance', 'source', 'next_action']
-const stepLabel = (s: string) => s === 'yes' ? '✓ Oui' : s === 'no' ? 'Non' : 'À vérifier'
-const displayStatus = (c: RecruitmentContact) => recruitmentCampaignStatuses.find(s => s.value === (recruitmentStopped(c) ? 'abandoned' : c.campaign_status))!
+const stepLabel = (s: string) => s === 'yes' ? '✅ Oui' : s === 'no' ? 'Non' : ''
+const displayStatus = recruitmentDisplayStatus
+const visibleStatuses = recruitmentCampaignStatuses.filter(s => s.value)
+const contactLabel = (c: RecruitmentContact) => ['Identité à confirmer', 'Interlocuteur à confirmer'].includes(c.contact) ? '' : c.contact
 ---
 <InternalLayout title="Campagne de recrutement WISE-UP" current="recrutement" identity={context.identity} space="organisation" wide>
   <section class="recruitment">
@@ -31,15 +33,15 @@ const displayStatus = (c: RecruitmentContact) => recruitmentCampaignStatuses.fin
     {unavailable ? <p role="alert">Le suivi est temporairement indisponible. Aucune donnée n’a été modifiée.</p> : <>
       <div class="recruitment-legend" aria-label="Bilan et filtres de la prospection">
         <p><strong>{contacts.length}</strong> contacts</p>
-        {recruitmentCampaignStatuses.map(group => <button type="button" class="recruitment-category" data-category-filter={group.value} data-color={group.color} aria-pressed="false">
+        {visibleStatuses.map(group => <button type="button" class="recruitment-category" data-category-filter={group.value} data-color={group.color} aria-pressed="false">
           <span class="recruitment-status-dot" aria-hidden="true"></span>
           <span><strong>{contacts.filter(c => displayStatus(c).value === group.value).length}</strong> {group.label}</span>
         </button>)}
       </div>
-      <p class="recruitment-hint">Jaune : à contacter · Orange : en cours · Rouge : abandon, ne plus solliciter. « À vérifier » signifie que l’information n’est pas encore renseignée, pas que l’étape n’a pas eu lieu. Aucun classement n’est automatique.</p>
+      <p class="recruitment-hint">Jaune : à contacter · Orange : en cours · Rouge : abandon, ne plus solliciter. Une case vide signifie qu’aucune information n’est renseignée. Les prochaines actions sont proposées selon les étapes connues ; elles ne prouvent pas qu’une étape manquante n’a pas eu lieu. Le statut choisi manuellement reste prioritaire.</p>
       <div class="recruitment-filters">
         <label>Rechercher<input type="search" id="recruitment-search" placeholder="Établissement, ville, contact, identifiant…" /></label>
-        <label>Statut de prospection<select id="recruitment-campaign-status"><option value="all">Tous</option>{recruitmentCampaignStatuses.map(s => <option value={s.value}>{s.label}</option>)}</select></label>
+        <label>Statut de prospection<select id="recruitment-campaign-status"><option value="all">Tous</option>{visibleStatuses.map(s => <option value={s.value}>{s.label}</option>)}</select></label>
         <label>Étape / action<select id="recruitment-action">
           <option value="">Toutes</option>
           <option value="active">À contacter / en cours (hors abandons)</option>
@@ -60,13 +62,13 @@ const displayStatus = (c: RecruitmentContact) => recruitmentCampaignStatuses.fin
         </div>
         {contacts.map(c => <details class="recruitment-card" data-recruitment-card data-status={c.status} data-campaign-status={displayStatus(c).value} data-stopped={String(recruitmentStopped(c))} data-first-call={c.first_call} data-recall={c.recall_requested} data-second-email={c.second_email} data-follow-up={c.first_follow_up} data-search={[c.id,c.establishment,c.city,c.contact,c.email,c.next_action,c.call_report,c.notes].join(' ')}>
           <summary>
-            <span class="recruitment-name"><strong>{c.establishment}</strong><span class="recruitment-meta">{c.id} · {c.city || 'Commune à confirmer'}</span><span class="recruitment-meta">{c.contact || 'Interlocuteur à confirmer'}</span></span>
-            {recruitmentSteps.map(s => <span class="recruitment-step" data-step={s.field} data-completed={c[s.field]} aria-label={`${s.label} : ${stepLabel(c[s.field])}`}><span class="recruitment-mobile-label">{s.label}</span>{stepLabel(c[s.field])}</span>)}
+            <span class="recruitment-name"><strong>{c.establishment}</strong><span class="recruitment-meta">{c.id}{c.city && ` · ${c.city}`}</span>{contactLabel(c) && <span class="recruitment-meta">{contactLabel(c)}</span>}</span>
+            {recruitmentSteps.map(s => <span class="recruitment-step" data-step={s.field} data-completed={c[s.field]} aria-label={`${s.label} : ${stepLabel(c[s.field]) || 'non renseigné'}`}><span class="recruitment-mobile-label">{s.label}</span><span data-step-value>{stepLabel(c[s.field])}</span></span>)}
             <span class="recruitment-summary-action"><span class="recruitment-mobile-label">Prochaine action</span>{recruitmentNextAction(c)}</span>
             <span><span class="recruitment-mobile-label">Statut de prospection</span><span class="recruitment-badge" data-color={displayStatus(c).color}><span class="recruitment-status-dot" aria-hidden="true"></span><span>{displayStatus(c).label}</span></span></span>
           </summary>
           <div class="recruitment-body">
-            <p>{c.contact || 'Interlocuteur à confirmer'} · {c.email || 'E-mail non renseigné'}<br />{c.phone || 'Téléphone non renseigné'}</p>
+            <p>{contactLabel(c)}{contactLabel(c) && c.email && ' · '}{c.email}<br />{c.phone}</p>
             {c.call_report && <blockquote>{c.call_report}</blockquote>}
             {c.vigilance && <p class="recruitment-warning"><strong>Vigilance :</strong> {c.vigilance}</p>}
             {c.status === 'Non intéressé' && <p class="recruitment-warning">Le suivi historique indique « Non intéressé » : ce contact reste exclu des relances.</p>}
@@ -75,13 +77,13 @@ const displayStatus = (c: RecruitmentContact) => recruitmentCampaignStatuses.fin
                 <legend>Étapes de la prospection</legend>
                 <div class="recruitment-grid">
                   {recruitmentSteps.map(s => <label>{s.label}<select name={s.field}>
-                    <option value="" selected={c[s.field] === ''}>À vérifier</option>
+                    <option value="" selected={c[s.field] === ''} aria-label="Non renseigné"></option>
                     <option value="yes" selected={c[s.field] === 'yes'}>Oui</option>
                     <option value="no" selected={c[s.field] === 'no'}>Non</option>
                   </select></label>)}
-                  <label>Statut de prospection<select name="campaign_status">{recruitmentCampaignStatuses.map(s => <option value={s.value} selected={s.value === c.campaign_status}>{s.label}</option>)}</select></label>
+                  <label>Statut de prospection<select name="campaign_status">{recruitmentCampaignStatuses.map(s => <option value={s.value} selected={s.value === c.campaign_status} aria-label={s.value ? undefined : 'Proposé selon les étapes connues'}>{s.label}</option>)}</select></label>
                 </div>
-                <p class="recruitment-hint">Rappel demandé : oui ou non, sans date obligatoire. Un refus explicite se classe en « Abandon » ; préciser le motif dans les notes. Les étapes déjà réalisées restent visibles.</p>
+                <p class="recruitment-hint">Premier appel : « Oui » signifie qu’un appel a été tenté, même sans réponse ; le compte rendu précise si quelqu’un a été joint. Rappel demandé : oui ou non, sans date obligatoire. Un refus explicite se classe en « Abandon » ; préciser le motif dans les notes. Les étapes déjà réalisées restent visibles.</p>
               </fieldset>
               <div class="recruitment-grid">
                 {Object.entries(labels).map(([field,label]) => <label class:list={[longFields.includes(field) && 'recruitment-wide']}>{label}

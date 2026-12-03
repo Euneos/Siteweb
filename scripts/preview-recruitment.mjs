@@ -8,7 +8,7 @@ import { Database } from 'bun:sqlite'
 import { App } from 'astro/app'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import { chromium, expect } from '@playwright/test'
-import { recruitmentFields, recruitmentCampaignStatuses, recruitmentStopped, importRecruitment, listRecruitment } from '../src/lib/recruitment.ts'
+import { recruitmentFields, recruitmentCampaignStatuses, recruitmentDisplayStatus, recruitmentStopped, importRecruitment, listRecruitment } from '../src/lib/recruitment.ts'
 const sql = new Database(':memory:')
 sql.exec(await readFile(new URL('../migrations/interne/0031_recruitment_campaign.sql',import.meta.url),'utf8'))
 sql.exec(await readFile(new URL('../migrations/interne/0032_recruitment_steps.sql',import.meta.url),'utf8'))
@@ -29,7 +29,7 @@ const rows = process.env.RECRUITMENT_MANIFEST
     status:i===0?'À rappeler':i===2?'Non intéressé':'En attente de retour', next_action:'Rappeler, date à préciser',
     campaign_status: recruitmentCampaignStatuses[i%4].value,
     first_email:'yes',first_call:i%2?'yes':'no',recall_requested:i%2?'yes':'no',
-    second_email:i%3?'no':'yes',first_follow_up:'no',
+    second_email:i%3?'no':'yes',first_follow_up:i===7?'':'no',
   }))
 for(const r of rows) await importRecruitment(db,r,'fixture@example.test')
 const {publicKey,privateKey}=await generateKeyPair('RS256')
@@ -78,6 +78,13 @@ else {
       await page.setViewportSize({width,height:1000})
       await page.goto(url)
       await expect(page.locator('[data-recruitment-card]')).toHaveCount(rows.length)
+      for (const step of await page.locator('[data-step][data-completed="yes"]').all())
+        await expect(step).toContainText('✅ Oui')
+      for (const step of await page.locator('[data-step]:not([data-completed="yes"])').all())
+        await expect(step).not.toContainText('✅')
+      for (const step of await page.locator('[data-step][data-completed=""] [data-step-value]').all())
+        await expect(step).toHaveText('')
+      await expect(page.locator('.recruitment')).not.toContainText('À vérifier')
       const dotColors = { yellow: 'rgb(248, 199, 2)', orange: 'rgb(252, 94, 39)', red: 'rgb(180, 35, 24)', unverified: 'rgb(255, 255, 255)' }
       for (const [color, background] of Object.entries(dotColors)) {
         for (const dot of await page.locator(`[data-color="${color}"] > .recruitment-status-dot`).all()) {
@@ -106,16 +113,16 @@ else {
       await page.locator('#recruitment-search').fill('aucun-contact-correspondant')
       await expect(page.locator('[data-recruitment-card]:visible')).toHaveCount(0)
       await page.locator('#recruitment-search').fill('')
-      for (const group of recruitmentCampaignStatuses) {
+      for (const group of recruitmentCampaignStatuses.filter(s=>s.value)) {
         await page.locator('#recruitment-campaign-status').selectOption(group.value)
-        await expect(page.locator('[data-recruitment-card]:visible')).toHaveCount(rows.filter(r=>(recruitmentStopped(r)?'abandoned':r.campaign_status||'')===group.value).length)
+        await expect(page.locator('[data-recruitment-card]:visible')).toHaveCount(rows.filter(r=>recruitmentDisplayStatus(r).value===group.value).length)
       }
       await page.locator('#recruitment-campaign-status').selectOption('all')
       await page.locator('[data-category-filter="abandoned"]').click()
       await expect(page.locator('#recruitment-campaign-status')).toHaveValue('abandoned')
       await page.locator('[data-category-filter="abandoned"]').click()
       const actions = {
-        active: r=>['to_contact','in_progress'].includes(r.campaign_status),
+        active: r=>['to_contact','in_progress'].includes(recruitmentDisplayStatus(r).value),
         first_call:r=>r.first_call==='no',
         recall:r=>r.recall_requested==='yes',
         second_email:r=>r.second_email==='no',
