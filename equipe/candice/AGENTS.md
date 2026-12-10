@@ -45,4 +45,5 @@ compétence `modifier-le-site`. Les règles :
 - **Montrer le changement avant de publier** : le texte avant / après, ou ce qui change à l'écran.
 - **Compiler et tester** (`bun run test`, `bun run build`) et **vérifier en petite largeur** (le site bascule à 860 px).
 - **Publier sur `main` après son « oui »** ; vérifier ensuite que la mise en ligne a réellement abouti.
+- **Dans chaque message de commit, inclure une section « Note à Charly »** résumant les choix faits avec Candice, leurs raisons et les conséquences utiles pour la maintenance. Ne pas y inclure de données personnelles ni de secrets. (Consigne de Candice, reprise de son poste le 10 décembre 2026.)
 - **Structure des bases** : suivre la règle « Changer la structure des bases » de `CLAUDE.md`.
