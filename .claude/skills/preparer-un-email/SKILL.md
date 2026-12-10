@@ -32,12 +32,26 @@ bun scripts/base.mjs modele <code>    # le contenu complet d'un modèle
    `{{date}}` — par les valeurs réelles. **Ne jamais laisser une variable non remplie** dans
    un texte destiné à partir : le système précédent a envoyé des e-mails contenant
    littéralement `[URL Web App]`.
-4. Présenter le message final, prêt à copier.
+4. Présenter le message final. Sur un profil où l'envoi est activé : si un brouillon est demandé,
+   l'enregistrer avec `mail_imap_save_draft` ; si un envoi est demandé, faire valider le message puis
+   utiliser l'outil d'envoi avec la confirmation d'OpenCode. Sur les autres profils, le remettre prêt à copier.
 
 ## Règles
 
-- **Rien ne part d'ici.** Le message est remis à l'équipe, qui l'envoie depuis sa messagerie.
-  Le dire à chaque fois.
+- **Consigne Charlotte / Candice — 24 novembre 2026 :** dans chaque nouveau mail ou
+  brouillon destiné aux formatrices et formateurs, inclure le lien de leur espace :
+  https://euneos.fr/interne/ressources. Leur rappeler de s’y connecter pour retrouver
+  les documents, liens et informations, de consulter la fiche « Comment trouver
+  rapidement un doc ou une info », et d’enregistrer ce lien dans leurs favoris.
+  Garder Candice (`wiseup@euneos.fr`) en copie. Ne pas modifier les messages déjà
+  envoyés ni envoyer un rappel sans validation. Pour une personne dont l’accès
+  n’est pas établi, ne pas promettre un accès actif : le vérifier séparément.
+
+- **Brouillons et envois : activés sur le profil de Charlotte.** Sur ce profil, enregistrer les
+  brouillons demandés ; envoyer uniquement après validation explicite du message et confirmation
+  d'OpenCode. Sur un profil où l'envoi n'est pas activé, rien ne part d'ici : le message est remis à
+  la personne, qui l'envoie depuis sa messagerie, et il faut le lui dire. Ne jamais déclarer un envoi
+  réussi sans succès de l'outil.
 - **Ne pas réécrire le fond d'un modèle** sans le demander. Ces textes ont été pesés : ils
   engagent l'association auprès d'établissements scolaires.
 - Si un modèle doit changer durablement, il se modifie **dans NocoDB**, table

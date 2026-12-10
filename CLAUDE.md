@@ -44,6 +44,21 @@ formateur, missions, adultes, groupes de jeunes, ateliers, codes anonymes, sessi
 présences, conventions, factures, relances, modèles et blocs d'e-mails, journal des e-mails,
 réponses des formulaires Google et du site.
 
+### Rapprochement des noms — consigne de Charlotte du 16 octobre 2026
+
+Pour rapprocher une réponse de formulaire ou retrouver une fiche, considérer comme
+le même établissement ou le même formateur un nom présentant au maximum deux lettres
+de différence (lettres remplacées, ajoutées ou manquantes). Comparer sans tenir compte
+des majuscules, des accents et des espaces superflus. Cette tolérance vaut pour
+le rapprochement ; elle n'autorise pas à réécrire le nom officiel ni à fusionner ou
+supprimer des fiches.
+
+Si un seul candidat correspond et qu'aucune autre donnée ne le contredit, rapprocher
+la réponse de son dossier et relire le résultat. Si plusieurs candidats correspondent,
+ou si la ville, l'adresse e-mail ou une autre donnée révèle une identité différente,
+demander à Charlotte de trancher. Respecter la cohorte de la réponse et exclure les
+doublons archivés. Un échec technique de report doit rester signalé comme tel.
+
 **Les doublons archivés** : une ligne dont `fusionne_vers` est renseigné est un ancien doublon,
 fusionné dans le dossier vers lequel elle pointe. Elle ne se compte pas et ne se modifie pas :
 on travaille sur le dossier cible. Tout comptage ou toute liste exclut ces lignes.
@@ -119,8 +134,10 @@ son autrice ou la responsable. Supprimer une fiche se fait dans l'espace interne
 ### Vos mails
 
 Si votre boîte est branchée, l'agent peut **lire** vos mails reçus et envoyés : chercher un
-échange, retrouver une lettre, résumer ce qui attend une réponse. **Il ne peut pas envoyer,
-supprimer ni déplacer un mail.** Chaque boîte est privée : l'agent de Charlotte ne voit pas
+échange, retrouver une lettre, résumer ce qui attend une réponse. **Il ne supprime ni ne déplace
+un mail.** Sur le profil de Charlotte, il enregistre les brouillons et envoie après validation
+explicite du message et confirmation d'OpenCode ; sur les autres profils, il n'envoie pas.
+Chaque boîte est privée : l'agent de Charlotte ne voit pas
 celle de Candice. Ce que vous apprenez dans un mail n'est partagé avec l'équipe que si vous
 demandez à l'agent de l'écrire dans la base (par exemple : cocher « lettre d'intérêt signée »).
 
@@ -216,8 +233,9 @@ y compris a ce qui etait juste.
 
 À dire clairement plutôt que de laisser croire le contraire :
 
-- **Envoyer un e-mail.** Il lit votre boîte et prépare un brouillon à partir des 16 modèles,
-  mais c'est vous qui envoyez.
+- **Envoyer un e-mail sans votre validation.** Sur le profil de Charlotte, il enregistre vos
+  brouillons, puis envoie après validation explicite et confirmation d'OpenCode. Sur les autres
+  profils, il prépare le message à partir des 16 modèles et c'est vous qui envoyez.
 - **Supprimer** une ligne de la base ou une fiche du calendrier.
 - **Lire la boîte d'une collègue.**
 - **Partager un fichier du Drive** ou changer ses droits d'accès.

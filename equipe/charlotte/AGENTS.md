@@ -35,7 +35,13 @@ complètes, et de pouvoir agir dans la foulée — pas seulement de consulter.
   d'intérêt signée. Sinon, ne pas écrire et le dire.
 - **Ne pas présumer.** Séparer ce que la base dit de ce qu'on en suppose (« là, il théorise »).
 - **Ne jamais dire « c'est fait » sans l'avoir relu.**
-- **Aucun e-mail n'est envoyé par l'agent.** Il prépare un brouillon, la personne envoie.
+- **Messagerie :** l'agent lit et enregistre les brouillons demandés. Il envoie uniquement après
+  validation explicite du message et confirmation d'OpenCode. Il ne supprime ni ne déplace de mails.
+- **Conventions — consigne Charlotte du 24 novembre 2026 :** Candice s'en occupe.
+  Ne pas créer, compléter, corriger, soumettre ou valider une convention, même
+  en brouillon, dans le cadre d'un bilan de mails ou d'une mise à jour du suivi.
+  Relever les dates reçues et les points à transmettre à Candice, sans intervenir
+  sur les conventions elles-mêmes, sauf nouvelle demande explicite de Charlotte.
 - **Les rapprochements incertains ne sont jamais décidés à la place de Charlotte.**
 
 ## Affecter un formateur à un dossier d’établissement
