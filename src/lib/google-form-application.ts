@@ -2,7 +2,10 @@ import type { SheetHeader } from './google-form-sheet'
 import type { PersonOutcome, PersonPlan } from './google-form-person'
 import { isoDate } from './google-form-contact'
 
-type Option = { source: string; value: string | true }
+/** A plain string is the short form of an answer stored exactly as published
+ * (`{ source: x, value: x }`): private catalogues stay under the 5 KB limit. */
+type Option = { source: string; value: string | true } | string
+const pair = (o: Option) => (typeof o === 'string' ? { source: o, value: o } : o)
 export type ApplicationField =
   | { field: string; type: 'text' | 'url'; header: SheetHeader }
   | { field: string; type: 'choice' | 'consent'; header: SheetHeader; options: Option[] }
@@ -191,7 +194,8 @@ export function validateApplicationFields(family: string, config?: ApplicationFi
       if (!Array.isArray(field.options) || !field.options.length || field.options.length > 50)
         invalid()
       const sources = new Set<string>()
-      for (const option of field.options) {
+      for (const declared of field.options) {
+        const option = typeof declared === 'string' ? pair(declared) : declared
         if (
           !plain(option) ||
           !exactKeys(option, ['source', 'value']) ||
@@ -219,7 +223,7 @@ function multiple(
   value: string,
   field: Extract<ApplicationField, { type: 'multiChoice' }>,
 ): string[] | null {
-  const options = field.options,
+  const options = field.options.map(pair),
     solutions: string[][] = []
   let visits = 0,
     exhausted = false
@@ -268,7 +272,9 @@ function valueOf(
     const values = multiple(raw, field)
     return values ? values.join(rule.join!) : null
   }
-  return 'options' in field ? (field.options.find((o) => o.source === raw)?.value ?? null) : null
+  return 'options' in field
+    ? (field.options.map(pair).find((o) => o.source === raw)?.value ?? null)
+    : null
 }
 /** Consume the audited columns once during parsing, then produce a single-table
  * compatible PersonPlan only after the caller verifies identity and cohort. */

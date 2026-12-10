@@ -57,7 +57,11 @@ questions doivent rester explicitement dans `mapping` ou `captureOnly`.
 
 Les choix requièrent une correspondance `source` → `value` explicite. La cible doit
 être une valeur canonique de l’API du site ; aucun autre choix n’est créé dans
-NocoDB. Un libellé inconnu n’est pas converti par approximation. Pour plusieurs
+NocoDB. Un libellé inconnu n’est pas converti par approximation. Quand le libellé
+Google est exactement la valeur enregistrée, le choix peut s’écrire en forme
+courte, comme une simple chaîne (`"Oui"` vaut `{ "source": "Oui", "value": "Oui" }`),
+avec les mêmes contrôles : c’est ce qui garde un catalogue riche sous la limite de
+taille d’un secret. Pour plusieurs
 choix, `separator` décrit le séparateur Google audité (`, `, `; `, `·` ou saut de
 ligne). Le parseur reconnaît les libellés entiers, y compris leurs virgules : pas
 de découpage aveugle. Une ambiguïté ou un doublon reste à vérifier. Le stockage

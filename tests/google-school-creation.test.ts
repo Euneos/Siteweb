@@ -16,6 +16,10 @@ import {
 import { digest } from '../src/lib/google-form-sync'
 import { NC } from '../src/lib/nocodb'
 import { nearSchool, SCHOOL_CHOICES } from '../src/lib/google-form-school'
+import {
+  prepareGoogleApplication,
+  validateApplicationFields,
+} from '../src/lib/google-form-application'
 
 // Entirely fictional schools, people and identifiers.
 const JOURNAL = 'fictionaljournal01',
@@ -585,4 +589,59 @@ test('the accepted choices are exactly those of the public form', () => {
     )
     expect(listed).toEqual([...values!])
   }
+})
+
+test('choices stored exactly as published may be declared in short form, with the same checks', async () => {
+  const besoin = (options: unknown[]) => ({
+    version: 1 as const,
+    fields: [{ field: 'besoin_partage', type: 'choice' as const, header: 'Besoin', options }],
+  })
+  await configure({ businessFields: besoin(['Oui, clairement', 'Je ne sais pas']) as never })
+  await poll()
+  expect(tables[RECORDS].at(-1)).toMatchObject({
+    besoin_partage: 'Oui, clairement',
+    statut: 'Candidature reçue',
+  })
+  for (const options of [
+    ['Peut-être'],
+    [' Oui, clairement'],
+    ['Oui, clairement', 'Oui, clairement'],
+    ['Oui, clairement', { source: 'Oui, clairement', value: 'Je ne sais pas' }],
+  ])
+    expect(() =>
+      validateApplicationFields('candidature_etablissement', besoin(options) as never),
+    ).toThrow()
+  const several = prepareGoogleApplication(
+    'candidature_etablissement',
+    {
+      version: 1,
+      fields: [
+        {
+          field: 'enjeux',
+          type: 'multiChoice',
+          header: 'Enjeux',
+          separator: ', ',
+          options: ['Usages numériques', { source: 'Autre chose', value: 'Autre' }],
+        },
+      ],
+    },
+    () => 'Usages numériques, Autre chose',
+  )(
+    {
+      family: 'candidature_etablissement',
+      table: RECORDS,
+      id: 1,
+      before: {},
+      after: {},
+      guard: [],
+      remaining: false,
+      linkOnly: true,
+    },
+    {},
+    '2026-12-03',
+  )
+  expect(several).toMatchObject({
+    state: 'planned',
+    plan: { after: { enjeux: 'Usages numériques,Autre' } },
+  })
 })
