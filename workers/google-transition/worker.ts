@@ -16,6 +16,7 @@ import {
   type PersonPlan,
   type PersonProjectionConfig,
 } from '../../src/lib/google-form-person'
+import { checkGoogleSchoolPlan } from '../../src/lib/google-form-school'
 import { reconcileGoogleRows } from '../../src/lib/google-form-identity'
 import type { SubmissionDatabase } from '../../src/lib/candidature-store'
 
@@ -107,6 +108,11 @@ const MAX_HTTP = 48,
   MAX_ROWS = 10,
   MAX_INSPECTED = 100,
   MAX_SOURCES = 5
+// SQL executions a school creation may still need once its plan is frozen,
+// error journaling included. Reserved up front: the sequence never starts
+// unless it can also finish and be recorded in the same invocation.
+const SCHOOL_QUERIES = 20
+const SCHOOL_RECEIPTS = 'school:v2:%'
 const NC = 'https://app.nocodb.com/api/v2/'
 const HOOK = 'https://euneos.fr/api/hook/google-forms'
 const codeOf = (e: unknown) =>
@@ -734,6 +740,68 @@ export async function run(env: Env, options: Partial<Runtime> = {}, input?: Push
       throw new Error('projection_payload_too_large')
     return payload
   }
+  const schoolPhase = (r: Receipt) => 'google:' + r.response_key
+  /** Claim the reservation of the public school form, so one school cannot be
+   * created through both entry points. Returns a review code when it is held. */
+  async function reserveSchool(plan: PersonPlan, r: Receipt): Promise<string | null> {
+    const school = plan.school!,
+      key = plan.create!.key
+    // Same fail-closed rule as the public form: an unreconciled historical
+    // receipt may hide a lost creation of any school of this cohort.
+    const legacy = await d1
+      .prepare(
+        `SELECT COUNT(*) AS n FROM form_submissions WHERE form_type='etablissement'
+        AND cohort_id=? AND state!='complete' AND submission_key NOT LIKE ?`,
+      )
+      .bind(school.cohortId, SCHOOL_RECEIPTS)
+      .first<{ n: number }>()
+    if (!legacy || legacy.n) return 'school_receipt_pending'
+    await ownership()
+    const claimed = await d1
+      .prepare(
+        `INSERT INTO form_submissions(submission_key,form_type,cohort_id,state,phase)
+        VALUES(?,'etablissement',?,'processing',?) ON CONFLICT(submission_key) DO NOTHING`,
+      )
+      .bind(key, school.cohortId, schoolPhase(r))
+      .run()
+    if (claimed.meta.changes === 1) return null
+    const held = await d1
+      .prepare('SELECT state,phase FROM form_submissions WHERE submission_key=?')
+      .bind(key)
+      .first<{ state: string; phase: string }>()
+    // Our own claim from an invocation that stopped before any remote write.
+    if (held?.state === 'processing' && held.phase === schoolPhase(r)) return null
+    return held?.state === 'complete' ? 'school_already_submitted' : 'school_claim_pending'
+  }
+  async function settleSchool(plan: PersonPlan, r: Receipt, state: 'complete' | 'review') {
+    await d1
+      .prepare(
+        `UPDATE form_submissions SET state=?,parent_id=?,record_id=?,updated_at=CURRENT_TIMESTAMP
+        WHERE submission_key=? AND phase=?`,
+      )
+      .bind(state, plan.school!.id || null, plan.id || null, plan.create!.key, schoolPhase(r))
+      .run()
+  }
+  /** School, application, then its two links. Each response must carry the new
+   * Id; any failure leaves the 'writing' marker and is never replayed. */
+  async function writeSchool(plan: PersonPlan) {
+    const school = plan.school!
+    const created = (response: unknown) => {
+      const row = Array.isArray(response) && response.length === 1 ? response[0] : response
+      if (!validId((row as Record<string, unknown> | null)?.Id))
+        throw new Error('noco_receipt_missing')
+      return (row as { Id: number }).Id
+    }
+    school.id = created(await nc(env, req, `tables/${school.table}/records`, 'POST', school.fields))
+    plan.id = created(await nc(env, req, `tables/${plan.table}/records`, 'POST', plan.after))
+    const link = `tables/${plan.table}/links/`
+    await nc(env, req, `${link}${school.links.school}/records/${plan.id}`, 'POST', [
+      { Id: school.id },
+    ])
+    await nc(env, req, `${link}${school.links.cohort}/records/${plan.id}`, 'POST', [
+      { Id: school.cohortId },
+    ])
+  }
   async function projectPerson(r: Receipt, s: Source, captured: Captured) {
     const config = s.personProjection!,
       configDigest = await digest(JSON.stringify(config))
@@ -783,42 +851,57 @@ export async function run(env: Env, options: Partial<Runtime> = {}, input?: Push
         }
       }
       if (frozen && (!outcome || outcome.state === 'writing')) {
+        const plan = frozen.plan,
+          school = plan.school
         // Reserve HTTP headroom BEFORE marking or issuing any business mutation.
-        req.ensure(10)
+        req.ensure(school ? 12 : 10)
+        if (school) {
+          d1.ensure(SCHOOL_QUERIES)
+          if (rt.now() + 25000 >= req.deadline) throw new Budget()
+        }
         let claim: { response_key: string } | null = null
-        if (frozen.plan.create) {
+        if (plan.create) {
           await ownership()
           await d1
             .prepare(
               `INSERT INTO google_transition_person_claims(identity_key,response_key,created_at) VALUES(?,?,?) ON CONFLICT(identity_key) DO NOTHING`,
             )
-            .bind(frozen.plan.create.key, r.response_key, new Date(rt.now()).toISOString())
+            .bind(plan.create.key, r.response_key, new Date(rt.now()).toISOString())
             .run()
           claim = await d1
             .prepare(
               'SELECT response_key FROM google_transition_person_claims WHERE identity_key=?',
             )
-            .bind(frozen.plan.create.key)
+            .bind(plan.create.key)
             .first<{ response_key: string }>()
           if (!claim) throw new Error('person_claim_missing')
         }
-        const actual = await checkGooglePersonPlan(frozen.plan, read)
-        if (frozen.plan.create && actual === 'after')
+        const check = () =>
+          school ? checkGoogleSchoolPlan(plan, read) : checkGooglePersonPlan(plan, read)
+        const saved = (): Outcome => ({
+          state: 'complete',
+          code: plan.linkOnly
+            ? 'linked_raw_only'
+            : plan.remaining
+              ? 'saved_raw_remaining'
+              : 'saved',
+        })
+        const actual = await check()
+        let blocked: string | null = null
+        if (plan.create && actual === 'after')
           await save(r.response_key, { projection_payload: JSON.stringify(frozen) })
-        if (actual === 'after')
-          outcome = {
-            state: 'complete',
-            code: frozen.plan.linkOnly
-              ? 'linked_raw_only'
-              : frozen.plan.remaining
-                ? 'saved_raw_remaining'
-                : 'saved',
-          }
+        if (actual === 'after') outcome = saved()
         else if (claim && claim.response_key !== r.response_key)
           outcome = { state: 'review', code: 'person_creation_already_claimed' }
         else if (outcome?.state === 'writing')
           outcome = { state: 'review', code: 'business_write_uncertain' }
-        else if (actual !== 'before') outcome = { state: 'review', code: 'existing_value_conflict' }
+        else if (actual !== 'before')
+          outcome = {
+            state: 'review',
+            code: school ? 'school_already_known' : 'existing_value_conflict',
+          }
+        else if (school && (blocked = await reserveSchool(plan, r)))
+          outcome = { state: 'review', code: blocked }
         else {
           await ownership()
           await save(r.response_key, {
@@ -828,32 +911,34 @@ export async function run(env: Env, options: Partial<Runtime> = {}, input?: Push
             }),
           })
           try {
-            await nc(
-              env,
-              req,
-              `tables/${frozen.plan.table}/records`,
-              frozen.plan.create ? 'POST' : 'PATCH',
-              {
-                ...(frozen.plan.create ? {} : { Id: frozen.plan.id }),
-                ...frozen.plan.after,
-              },
-            )
+            if (school) await writeSchool(plan)
+            else
+              await nc(env, req, `tables/${plan.table}/records`, plan.create ? 'POST' : 'PATCH', {
+                ...(plan.create ? {} : { Id: plan.id }),
+                ...plan.after,
+              })
           } catch (e) {
-            if (e instanceof RateLimit) await save(r.response_key, { projection_outcome: null })
+            // An explicit 429 on the very first write is a rejected write. Once
+            // the school exists, nothing is retried: a person finishes or undoes.
+            if (e instanceof RateLimit && !school?.id)
+              await save(r.response_key, { projection_outcome: null })
+            else if (school) {
+              try {
+                await settleSchool(plan, r, 'review')
+                await save(r.response_key, { projection_payload: JSON.stringify(frozen) })
+              } catch {
+                /* The 'writing' marker alone already forbids a blind retry. */
+              }
+            }
             throw e
           }
           outcome =
-            (await checkGooglePersonPlan(frozen.plan, read)) === 'after'
-              ? {
-                  state: 'complete',
-                  code: frozen.plan.linkOnly
-                    ? 'linked_raw_only'
-                    : frozen.plan.remaining
-                      ? 'saved_raw_remaining'
-                      : 'saved',
-                }
+            (await check()) === 'after'
+              ? saved()
               : { state: 'review', code: 'business_write_uncertain' }
         }
+        if (school && (outcome.state === 'complete' || outcome.code === 'business_write_uncertain'))
+          await settleSchool(plan, r, outcome.state === 'complete' ? 'complete' : 'review')
       }
       if (!outcome) throw new Error('projection_uncertain')
       if (frozen?.plan.create && outcome.state === 'complete')

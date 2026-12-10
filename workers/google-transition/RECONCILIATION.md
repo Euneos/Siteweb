@@ -150,6 +150,72 @@ is introduced. The optional candidature/J45 policy and its exact allowlist are
 documented in [google-application-fields](../../docs/google-application-fields.md).
 Existing nonempty values and source questions outside that policy are preserved.
 
+## New-school creation from a Google application
+
+Until December 2026 a `candidature_etablissement` answer could only be attached
+to a school already in the base: an application from an unknown school stayed in
+the journal and no dossier existed. Creation is now opt-in, per source:
+
+```json
+"fixedCohort": 2,
+"cohorts": [{ "id": 2 }],
+"createMissingSchool": {
+  "version": 1,
+  "columns": {
+    "type_etab": "…", "adresse": "…", "ville": "…", "cp": "…", "region": "…",
+    "academie": "…", "referent_nom": "…", "referent_fonction": "…",
+    "referent_telephone": "…", "apporteur_email": "…"
+  },
+  "cohortsTable": "<cohortes table id>",
+  "links": { "school": "<participations.etablissement>", "cohort": "<participations.cohorte>" }
+}
+```
+
+The eight first columns are required, like on the public form. `mapping.name`
+is the school name and `mapping.email` the requester (`referent_email`).
+
+What is created, and only when no school carries the requester's email:
+
+- one `etablissements` row with the identity columns above;
+- one `participations` row with `statut: "Candidature reçue"` (the only status
+  this path can ever write), `date_candidature` = the Google submission date in
+  Europe/Paris, the audited `businessFields`, linked to the school and to
+  `fixedCohort`.
+
+No email is sent. The source answer stays whole in the journal, whose
+reconciliation block lists both created rows as targets.
+
+Nothing is created, and the journal line stays `À rapprocher`, when:
+
+| Code | Meaning |
+|---|---|
+| `school_already_known` | same name, postcode and town already exist (other contact) |
+| `school_near_duplicate` | a school of the same town or postcode differs by two letters at most, or one name contains the other |
+| `identity_conflict` | the requester's email already belongs to a school with another name |
+| `school_value_invalid` | a required column is empty, or a choice is not one of the public form |
+| `cohort_unresolved` | `fixedCohort` is not the single active cohort |
+| `school_inventory_incomplete` | the list of schools could not be read to its end |
+| `school_claim_pending`, `school_already_submitted` | the public form holds the reservation for this school |
+| `school_receipt_pending` | an unreconciled historical receipt of the cohort may hide a lost creation |
+| `person_creation_already_claimed` | another Google answer already claimed this school |
+
+Double creation between the two entry points is excluded by construction: the
+Worker claims in `form_submissions` the same `school:v2:` key as
+`enregistrerCandidature` (same name/postcode/town normalisation, same cohort),
+with `phase = 'google:' + response_key`. A later submission of the public form
+for that school answers "already received".
+
+The sequence is school, application, school link, cohort link, then a read-back.
+A `writing` marker precedes it. Only an explicit 429 on the very first write is
+retried. Any other failure is never replayed: the outcome becomes
+`business_write_uncertain`, the `form_submissions` receipt goes to `review` with
+the identifiers already obtained, and a person finishes or undoes the dossier.
+The sequence does not start unless the invocation still has the SQL, HTTP and
+time budget to finish and record it.
+
+`projectionFirstRow` must be the first row that may create a dossier: answers
+captured before activation keep `projection_eligible = 0` and are never replayed.
+
 ## Missing-adult creation and durability
 
 Creation is opt-in (`createMissingAdults: true`), only for preformation A, after

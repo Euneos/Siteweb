@@ -137,7 +137,7 @@ const invalid = (): never => {
 }
 const exactKeys = (value: object, keys: string[]) =>
   Object.keys(value).length === keys.length && Object.keys(value).every((k) => keys.includes(k))
-function validHeader(h: unknown) {
+export function validHeader(h: unknown) {
   return typeof h === 'string'
     ? !!h.trim() && h.length <= 5000
     : plain(h) &&

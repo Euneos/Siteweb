@@ -35,9 +35,9 @@ const schoolPostcode = (value: unknown) => {
   const digits = /^(\d+)(?:\.0+)?$/.exec(text)?.[1]
   return digits === undefined ? text : digits.replace(/^0+(?=\d)/, '')
 }
-const schoolParts = (identity: Record<string, unknown>) =>
+export const schoolParts = (identity: Record<string, unknown>) =>
   [schoolText(identity.nom), schoolPostcode(identity.cp), schoolText(identity.ville)]
-const sameSchool = (left: Record<string, unknown>, right: Record<string, unknown>) =>
+export const sameSchool = (left: Record<string, unknown>, right: Record<string, unknown>) =>
   schoolParts(left).every((part, index) => part === schoolParts(right)[index])
 const SCHOOL_RECEIPT_PREFIX = 'school:v2:'
 type Receipt = { submission_key: string; state: string; parent_id: number | null; record_id: number | null }
@@ -46,6 +46,12 @@ async function submissionKey(kind: FormType, identity: string[], cohort: number)
   const bytes = new TextEncoder().encode(JSON.stringify([kind, identity, cohort]))
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('')
 }
+
+/** The reservation the public school form claims. Any other writer that creates
+ * a school dossier (the Google transition worker) must claim this same key, so
+ * one school cannot be created twice through two entry points. */
+export const schoolReceiptKey = async (identity: Record<string, unknown>, cohort: number) =>
+  SCHOOL_RECEIPT_PREFIX + await submissionKey('etablissement', schoolParts(identity), cohort)
 
 /** One public trainer application per email, across cohorts. Schools retain
  * one application per identity and active cohort. Training resumptions and
@@ -82,9 +88,7 @@ export async function enregistrerCandidature(input: {
   // One atomic reservation for ALL equivalent spellings, including before a
   // parent exists. Prefixing distinguishes new claims from irreversible legacy
   // hashes without a D1 migration or storing names/addresses in the ledger.
-  const key = school
-    ? SCHOOL_RECEIPT_PREFIX + await submissionKey(kind, schoolParts(identity), scope)
-    : legacyKey
+  const key = school ? await schoolReceiptKey(identity, scope) : legacyKey
   // Without the Sessions API, D1 reads and writes go to the primary database.
   const claimed = await db.prepare(`INSERT INTO form_submissions
     (submission_key, form_type, cohort_id, state, phase) VALUES (?, ?, ?, 'processing', 'checking')

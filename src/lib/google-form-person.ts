@@ -6,6 +6,12 @@ import {
 import { digest } from './google-form-sync'
 import { isoDate } from './google-form-contact'
 import type { SheetHeader } from './google-form-sheet'
+import {
+  planGoogleSchool,
+  validateSchoolCreation,
+  type SchoolCreationConfig,
+  type SchoolPlan,
+} from './google-form-school'
 
 type Fields = Record<string, unknown>
 type Row = Fields & { Id: number }
@@ -53,6 +59,9 @@ export type PersonProjectionConfig = {
   /** Agreements without a year question need an explicitly audited source scope. */
   fixedCohort?: number | null
   createMissingAdults?: boolean
+  /** Opt-in: a school application whose requester is unknown creates the school
+   * and its application, at the initial status only. See google-form-school. */
+  createMissingSchool?: SchoolCreationConfig
   agreementAnswer?: string
   businessFields?: ApplicationFieldsConfig
 }
@@ -66,6 +75,8 @@ export type PersonPlan = {
   remaining: boolean
   linkOnly?: boolean
   create?: { key: string }
+  /** Present only for a new school: `table`/`after` then describe its application. */
+  school?: SchoolPlan
 }
 export type PersonOutcome =
   { state: 'review'; code: string } | { state: 'planned'; plan: PersonPlan }
@@ -98,6 +109,7 @@ const cohortId = (n: unknown, family: string) =>
   id(n) || (n === null && entityKind(family) === 'trainer')
 export function validatePersonConfig(c: PersonProjectionConfig) {
   validateApplicationFields(c?.family, c?.businessFields)
+  validateSchoolCreation(c?.family, c?.fixedCohort, c?.createMissingSchool)
   if (
     !c ||
     !PERSON_FAMILIES.includes(c.family) ||
@@ -209,6 +221,14 @@ export async function planGooglePerson(
     Object.entries(config.mapping).map(([key, value]) => [key, column(value!)]),
   )
   const application = prepareGoogleApplication(config.family, config.businessFields, column)
+  const schoolValues = config.createMissingSchool
+    ? Object.fromEntries(
+        Object.entries(config.createMissingSchool.columns).map(([key, header]) => [
+          key,
+          column(header!),
+        ]),
+      )
+    : null
   let remaining = false
   for (const selector of config.captureOnly) if (column(selector)) remaining = true
   if (used.size !== headers.length) return review('unmapped_fields')
@@ -346,6 +366,20 @@ export async function planGooglePerson(
       },
     }
   }
+  if (!person && config.createMissingSchool && schoolValues && id(cohort.id))
+    return planGoogleSchool({
+      family: config.family,
+      config: config.createMissingSchool,
+      tables: config.tables,
+      cohortId: cohort.id,
+      name: submittedName,
+      email: canonicalEmail,
+      values: schoolValues,
+      sourceDate,
+      application,
+      remaining,
+      read,
+    })
   if (!person || !emailFields.some((field) => email(person[field]) === canonicalEmail))
     return review('identity_unresolved')
   const names =
@@ -508,6 +542,15 @@ export function googleReconciliationDetail(
         integrated && plan
           ? [
               { table: plan.table, id: plan.id, fields: Object.keys(plan.after) },
+              ...(plan.school
+                ? [
+                    {
+                      table: plan.school.table,
+                      id: plan.school.id,
+                      fields: Object.keys(plan.school.fields),
+                    },
+                  ]
+                : []),
               ...plan.guard
                 .filter((g) => g.table !== plan.table || g.id !== plan.id)
                 .map((g) => ({ table: g.table, id: g.id, fields: [] })),
