@@ -53,7 +53,10 @@ beforeEach(() => {
         : table === NC.tables.participations
           ? parts
           : table === NC.tables.cohortes
-            ? [{ Id: 2, active: true, nom: '2026–2027' }]
+            ? [
+                { Id: 2, active: true, nom: '2026–2027', annee_debut: 2026, annee_fin: 2027 },
+                { Id: 3, active: false, nom: '2027–2028', annee_debut: 2027, annee_fin: 2028 },
+              ]
             : null
     if (!rows) throw new Error('UNEXPECTED_TABLE')
     if (!init?.method || init.method === 'GET')
@@ -126,13 +129,16 @@ const data = {
   nb_professionnels: '10 à 20',
   faisabilite: 'Facilement envisageable',
   accord_direction: 'Oui',
+  annee_scolaire: '2026-2027',
   demarrage_souhaite: 'Dans le trimestre à venir',
   enjeux: 'Usages numériques',
   consentement: 'Oui, je confirme',
 }
-async function submit(origin = 'https://euneos.fr') {
+async function submit(origin = 'https://euneos.fr', year: string | null = '2026-2027') {
   const form = new FormData()
   Object.entries(data).forEach(([k, v]) => form.set(k, v))
+  if (year === null) form.delete('annee_scolaire')
+  else form.set('annee_scolaire', year)
   return candidaturePost({
     request: new Request(origin + '/api/candidature-etablissement', {
       method: 'POST',
@@ -154,6 +160,14 @@ test('public route journals new AR with message id, duplicate produces no second
   })
   expect((await submit()).headers.get('Location')).toContain('ok=deja')
   expect(mailCalls()).toHaveLength(1)
+})
+test('public school route requires an open year and never falls back to the active cohort', async () => {
+  for (const year of [null, '2028-2029']) {
+    expect((await submit('https://euneos.fr', year)).headers.get('Location')).toContain('erreur=champs')
+  }
+  expect(calls).toHaveLength(0)
+  expect((await submit('https://euneos.fr', '2027-2028')).headers.get('Location')).toContain('ok=1')
+  expect(parts[0].cohortes_id).toBe(3)
 })
 test('public preview never writes D1/Noco/Brevo', async () => {
   expect((await submit('https://pr-test.euneos-site.pages.dev')).headers.get('Location')).toContain(

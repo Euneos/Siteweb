@@ -12,9 +12,12 @@
  * c'est ce fichier qu'il faut remettre a jour.
  *
  * Source : docs.google.com/forms/d/1ZaQBtmZm25tc89_y0J-nPh06x5Rf-ApuGa4OTy8iNFo
+ * Ajout demandé par Candice, transmis par Charlotte le 15/12/2026 :
+ * choix obligatoire de l'année scolaire 2026-2027 ou 2027-2028.
  */
 import Candidature, { type Champ } from '../../components/Candidature.astro'
 import Base from '../../layouts/Base.astro'
+import { CANDIDATURE_YEARS } from '../../lib/candidature-years'
 
 export const prerender = false
 
@@ -235,6 +238,13 @@ const CHAMPS: readonly Champ[] = [
     type: "section"
   },
   {
+    id: "annee_scolaire",
+    label: "Année scolaire souhaitée",
+    type: "radio",
+    requis: true,
+    options: [...CANDIDATURE_YEARS]
+  },
+  {
     id: "demarrage_souhaite",
     label: "À partir de quand souhaiteriez-vous idéalement démarrer ?",
     type: "radio",
@@ -283,7 +293,7 @@ const CHAMPS: readonly Champ[] = [
 
 <Base
   title="Candidater — Je suis un établissement | EUNEOS"
-  description="Votre établissement souhaite rejoindre le Programme Euneos (WISE UP) pour l’année 2026-2027 : déposez votre candidature. 100 % des frais sont pris en charge par le Programme."
+  description="Votre établissement souhaite rejoindre le Programme Euneos (WISE UP) pour l’année 2026-2027 ou 2027-2028 : déposez votre candidature. 100 % des frais sont pris en charge par le Programme."
   heroFold="none"
   noindex={false}
 >

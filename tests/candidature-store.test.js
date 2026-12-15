@@ -10,6 +10,7 @@ let db;
 let rows;
 let writes;
 let active = 2;
+let cohorts;
 let loseResponse = false;
 let failRead = false;
 let dropLink = false;
@@ -28,6 +29,11 @@ beforeEach(() => {
   rows = Object.fromEntries(Object.values(NC.tables).map((id) => [id, []]));
   writes = [];
   active = 2;
+  cohorts = [
+    { Id: 1, annee_debut: 2025, annee_fin: 2026 },
+    { Id: 2, annee_debut: 2026, annee_fin: 2027 },
+    { Id: 3, annee_debut: 2027, annee_fin: 2028 },
+  ];
   nextId = 100;
   loseResponse = false;
   failRead = false;
@@ -42,7 +48,7 @@ beforeEach(() => {
     if (method === "GET") {
       if (failRead && table !== NC.tables.cohortes)
         throw new Error("Offline read");
-      let list = table === NC.tables.cohortes ? [{ Id: 1, active: active === 1 }, { Id: 2, active: active === 2 }] : rows[table];
+      let list = table === NC.tables.cohortes ? cohorts.map(row => ({ ...row, active: active === row.Id })) : rows[table];
       if (path[6])
         return Response.json(list.find((row) => row.Id === Number(path[6])));
       const offset = Number(url.searchParams.get("offset") ?? 0);
@@ -108,6 +114,26 @@ test("schools may still apply in a later cohort without replacing their old doss
   expect(await submit(school)).toEqual({ duplicate: false });
   expect(rows[NC.tables.etablissements]).toHaveLength(1);
   expect(rows[NC.tables.participations].map((r) => r.cohortes_id)).toEqual([1, 2]);
+});
+test("selected school year keeps separate dossiers and receipts without changing the active year", async () => {
+  const school = { kind: "etablissement", identity: { nom: "École Test", ville: "Paris", cp: "75001" } };
+  await submit({ ...school, schoolYear: "2027-2028" });
+  expect(rows[NC.tables.participations].map(row => row.cohortes_id)).toEqual([3]);
+  expect(await submit({ ...school, schoolYear: "2027-2028" })).toEqual({ duplicate: true });
+  await submit({ ...school, schoolYear: "2026-2027" });
+  expect(rows[NC.tables.etablissements]).toHaveLength(1);
+  expect(rows[NC.tables.participations].map(row => row.cohortes_id)).toEqual([3, 2]);
+  expect(active).toBe(2);
+});
+test("selected school intake refuses missing, ambiguous or unopened years before any write", async () => {
+  const school = { kind: "etablissement", schoolYear: "2027-2028", identity: { nom: "École Test", ville: "Paris", cp: "75001" } };
+  cohorts = cohorts.filter(row => row.Id !== 3);
+  await expect(submit(school)).rejects.toMatchObject({ code: "indisponible" });
+  cohorts.push({ Id: 3, annee_debut: 2027, annee_fin: 2028 }, { Id: 4, annee_debut: 2027, annee_fin: 2028 });
+  await expect(submit(school)).rejects.toMatchObject({ code: "indisponible" });
+  await expect(submit({ ...school, schoolYear: "2028-2029" })).rejects.toMatchObject({ code: "indisponible" });
+  expect(writes).toHaveLength(0);
+  expect(sqlite.query("SELECT count(*) AS n FROM form_submissions").get()).toEqual({ n: 0 });
 });
 test("normalises email spacing and case before claiming", async () => {
   await submit();

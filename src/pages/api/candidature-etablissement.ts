@@ -3,6 +3,7 @@ import { brevoEnv, envoyerEmail } from '../../lib/brevo'
 import { aucunTexteTropLong, champsDansLesLimites, choixAutorises, donneesTexte, emailValide, modeApercu, origineAutorisee, urlHttpValide } from '../../lib/forms'
 import { jeton } from '../../lib/nocodb'
 import { CandidatureError, enregistrerCandidature, submissionDatabase } from '../../lib/candidature-store'
+import { CANDIDATURE_YEARS } from '../../lib/candidature-years'
 
 import { dispatchCandidatureMail, prepareAcknowledgement, registryEnabled, type CandidatureMailEnv } from '../../lib/candidature-mail'
 
@@ -11,8 +12,9 @@ export const prerender = false
 /**
  * Candidature etablissement.
  *
- * Les champs correspondent 1 pour 1 aux 23 questions du Google Form
- * « WISE-UP — 1. Candidature etablissement ». L'identite de l'etablissement
+ * Les champs reprennent les 23 questions du Google Form
+ * « WISE-UP — 1. Candidature etablissement », avec le choix explicite de
+ * l'année scolaire demandé en décembre 2026. L'identite de l'etablissement
  * va dans `etablissements`, tout ce qui decrit la DEMANDE (enjeux, calendrier,
  * conditions, consentement) va dans `participations` : c'est la candidature
  * dans une cohorte, pas une propriete de l'ecole.
@@ -20,15 +22,16 @@ export const prerender = false
 
 const ROUTE = '/candidater/etablissement'
 
-/** Obligatoires cote Google Form — meme liste, meme exigence. */
+/** Questions obligatoires, dont l'année choisie sur le formulaire du site. */
 const REQUIS = [
   'nom_etab', 'type_etab', 'adresse', 'ville', 'cp', 'region', 'academie',
   'referent_nom', 'referent_fonction', 'referent_email',
   'besoin_partage', 'nb_professionnels', 'faisabilite', 'accord_direction',
-  'demarrage_souhaite',
+  'annee_scolaire', 'demarrage_souhaite',
 ] as const
 
 const CHOIX = {
+  annee_scolaire: CANDIDATURE_YEARS,
   type_etab: ['École primaire', 'Collège', 'Lycée général et technologique', 'Lycée professionnel', 'Autre'],
   region: ['Auvergne-Rhône-Alpes', 'Bourgogne-Franche-Comté', 'Bretagne', 'Centre-Val de Loire', 'Corse', 'Grand Est', 'Guadeloupe', 'Guyane', 'Hauts-de-France', 'Île-de-France', 'La Réunion', 'Martinique', 'Mayotte', 'Normandie', 'Nouvelle-Aquitaine', 'Occitanie', 'Pays de la Loire', "Provence-Alpes-Côte d'Azur"],
   referent_fonction: ["Chef d'établissement", 'Direction adjointe', 'CPE', 'Enseignant·e', 'Enseignant·e référent·e', 'Personnel éducatif / vie scolaire', 'Personnel médico-social', 'Autre'],
@@ -97,7 +100,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   let mailId: string | undefined
   try {
     const result = await enregistrerCandidature({
-      db, token, kind: 'etablissement',
+      db, token, kind: 'etablissement', schoolYear: d.annee_scolaire,
       ...(managedMail ? { beforeComplete: async (receipt: { submissionKey: string; participationId: number; schoolId: number; cohortId: number }) => {
         mailId = await prepareAcknowledgement({ db, env: mailEnv, ...receipt, school: d.nom_etab.trim(), email: referentEmail })
       } } : {}),

@@ -1,4 +1,5 @@
 import { cohorteActive, creer, lireEnregistrement, lireToutes, relier } from './nocodb'
+import { CANDIDATURE_YEARS } from './candidature-years'
 
 type FormType = 'etablissement' | 'formateur'
 // D1's native binding; the narrow shape also lets tests execute the real SQL.
@@ -54,7 +55,7 @@ export const schoolReceiptKey = async (identity: Record<string, unknown>, cohort
   SCHOOL_RECEIPT_PREFIX + await submissionKey('etablissement', schoolParts(identity), cohort)
 
 /** One public trainer application per email, across cohorts. Schools retain
- * one application per identity and active cohort. Training resumptions and
+ * one application per identity and selected cohort. Training resumptions and
  * session assignment belong to the team's workflow, not a duplicate POST.
  * D1's unique INSERT arbitrates across Workers; no process-local lock or expiry
  * can silently repeat an ambiguous NocoDB write. */
@@ -64,6 +65,7 @@ export async function enregistrerCandidature(input: {
   kind: FormType
   identity: Record<string, unknown>
   application: Record<string, unknown>
+  schoolYear?: string
   // Optional durable AR preparation, invoked only for a newly created dossier.
   // No delivery is allowed here: the receipt is still processing.
   beforeComplete?: (receipt: { submissionKey: string; participationId: number; schoolId: number; cohortId: number }) => Promise<void>
@@ -81,8 +83,21 @@ export async function enregistrerCandidature(input: {
   // Zero is the lifetime scope of a trainer receipt, never a NocoDB cohort ID.
   // Defer the active-cohort lookup for trainers: an existing application does
   // not need a current intake. School claims still have an annual scope.
-  let cohort = school ? await cohorteActive(token) : null
-  if (school && !cohort) throw new CandidatureError('indisponible', 'Exactly one active cohort is required')
+  let cohort: number | null = null
+  if (school) {
+    if (input.schoolYear !== undefined) {
+      if (!CANDIDATURE_YEARS.some(year => year === input.schoolYear))
+        throw new CandidatureError('indisponible', 'School intake is not open')
+      const [start, end] = input.schoolYear.split('-').map(Number)
+      const cohorts = await lireToutes(token, 'cohortes', 'Id,annee_debut,annee_fin')
+      const matches = cohorts.filter(row => row.annee_debut === start && row.annee_fin === end)
+      if (matches.length === 1) cohort = matches[0].Id
+    } else {
+      // Retain legacy callers; the public route always requires a year.
+      cohort = await cohorteActive(token)
+    }
+    if (!cohort) throw new CandidatureError('indisponible', 'Exactly one matching school cohort is required')
+  }
   const scope = school ? cohort! : 0
   const legacyKey = await submissionKey(kind, identityParts, scope)
   // One atomic reservation for ALL equivalent spellings, including before a
