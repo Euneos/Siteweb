@@ -1,8 +1,8 @@
 ---
 /**
- * Header — commun aux 4 pages (structure du docx client).
+ * Header — commun aux pages publiques.
  * Logo cliquable a gauche, menu a droite. Transparent : il herite de la
- * couleur du hero (vert sur 3 pages, bleu sur la page Programme).
+ * couleur du hero (notamment bleu sur la page Programme).
  *
  * NB : sur les maquettes des pages « Qui sommes-nous ? » et « Nous contacter »,
  * l'entree surlignee restait « Notre Programme ». Corrige ici : l'etat actif
@@ -13,6 +13,7 @@ import Brand from './Brand.astro'
 const nav = [
   { href: '/', label: 'Bienvenue' },
   { href: '/programme', label: 'Notre Programme' },
+  { href: '/ounoustrouver', label: 'Cartes' },
   { href: '/qui-sommes-nous', label: 'Qui sommes-nous ?' },
   { href: '/contact', label: 'Nous contacter' },
 ]
@@ -42,7 +43,6 @@ const path = decodeURI(Astro.url.pathname).replace(/\/+$/, '') || '/'
               </div>
               <div class="hdr__submenu" id="menu-programme">
                 <a href="/faq" class:list={["hdr__link", path === "/faq" && "is-active"]} aria-current={path === "/faq" ? "page" : undefined}>FAQ</a>
-                <a href="/ounoustrouver" class:list={["hdr__link", path === "/ounoustrouver" && "is-active"]} aria-current={path === "/ounoustrouver" ? "page" : undefined}>Où nous trouver ?</a>
                 <a href="/candidater/formateur" class:list={["hdr__link", path === "/candidater/formateur" && "is-active"]} aria-current={path === "/candidater/formateur" ? "page" : undefined}>Devenir Formateur·ice</a>
               </div>
             </div>

@@ -1,6 +1,7 @@
 # Carte publique du réseau
 
-`/ounoustrouver` (ancienne adresse accentuée redirigée en 301) est une page publique, dans le sous-menu Programme, au même niveau que FAQ.
+`/ounoustrouver` (ancienne adresse accentuée redirigée en 301) est accessible
+par l’onglet « Cartes » du menu principal, sur ordinateur et sur mobile.
 Elle partage l’en-tête et le pied de page du site. Les sources restent NocoDB et les corrections
 de résidence configurées côté serveur ; aucune copie locale de données réelles n’est versionnée.
 La carte des établissements est également intégrée à `/programme`, dans un encart bleu foncé plié, sans silhouette, après la FAQ.
