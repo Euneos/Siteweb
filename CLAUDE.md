@@ -242,9 +242,13 @@ y compris a ce qui etait juste.
 - **Relancer automatiquement.** La table existe, le déclencheur non.
 - **Vous prévenir d'une nouvelle candidature.** Elle arrive en base sans notification.
 - **Générer les codes anonymes des élèves** ni piloter les questionnaires avant/après.
-- **Modifier les cohortes en cours** (missions, formations, groupes), sauf pour l’affectation
-  individuelle d’un formateur à une participation, explicitement validée par Charlotte sur
-  son profil de coordination. Suivre la procédure de son profil installé (`equipe/charlotte/AGENTS.md`).
+- **Modifier les cohortes en cours** (missions, formations, groupes), sauf dans deux cas,
+  chacun sur le profil de la personne concernée et après son accord explicite :
+  - l’affectation individuelle d’un formateur à une participation, validée par Charlotte sur
+    son profil de coordination (procédure de `equipe/charlotte/AGENTS.md`) ;
+  - la correction d’une fiche (mission, formation ou groupe) demandée par Candice sur son
+    profil de direction (procédure de `equipe/candice/AGENTS.md`).
+
   Les autres profils restent en lecture sur ces données. Une note, un nom pressenti ou
   un message transféré ne valent pas validation. Aucun traitement en lot.
 

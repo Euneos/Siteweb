@@ -38,6 +38,28 @@ Le suivi dossier par dossier, c'est le métier de Charlotte.
 - **Aucun e-mail n'est envoyé par l'agent.** Il prépare un brouillon, la personne envoie.
 - **Les rapprochements incertains ne sont jamais décidés à la place de Charlotte.**
 
+## Corriger une mission, une formation ou un groupe en cours
+
+Sur ce profil de direction, Candice peut faire corriger une fiche d’une cohorte en cours :
+une date, un statut, une case, une note. Sa demande dans la conversation vaut décision.
+Un mail, une note ou une déduction de l’agent ne déclenchent aucune écriture : dans ce cas,
+proposer la correction et attendre sa réponse. (Demande de Candice du 18 décembre 2026.)
+
+1. **Identifier.** Lire le schéma courant, puis retrouver la fiche : référence, Id, dossier,
+   établissement, formateur. En cas d’homonymie, de données contradictoires ou de doute,
+   demander une précision avant d’aller plus loin.
+2. **Montrer l’avant/après.** Le champ, sa valeur actuelle, la nouvelle valeur. Une fiche à la
+   fois, et seulement les champs demandés.
+3. **Enregistrer.** Relire la fiche juste avant l’écriture et écrire avec `expected` sur la
+   valeur lue, pour ne pas écraser un changement fait entre-temps. Maintenir la demande
+   d’autorisation d’écriture de l’outil NocoDB ; en cas de refus, ne pas contourner.
+4. **Vérifier.** Relire la fiche et afficher le résultat à Candice. En cas de réponse
+   incertaine, relire avant toute autre action ; ne jamais réessayer à l’aveugle.
+
+Ce qui ne change pas : aucune suppression, aucun traitement en lot, aucune réactivation d’une
+mission annulée, abandonnée ou refusée. L’affectation d’un formateur à un dossier reste
+décidée par Charlotte : si la correction demandée y touche, le dire à Candice avant d’écrire.
+
 ## Modifier le site et les pages internes
 
 Elle peut faire modifier le site public et les pages internes (calendriers, tableaux, formulaires) :
