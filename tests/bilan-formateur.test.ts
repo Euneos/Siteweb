@@ -2,6 +2,7 @@ import { beforeEach, afterEach, test, expect, setSystemTime } from 'bun:test'
 import { POST } from '../src/pages/api/questionnaires/bilan-formateur'
 import { bilanFixture, bilanBody, bilanTestConfig } from './fixtures/bilan-formateur'
 import { bilanQuestions } from '../src/lib/bilan-formateur-definition'
+import { bilanCatalogueEntry } from '../src/lib/bilan-formateur-catalogue'
 import { listPublicForms } from '../src/lib/public-forms'
 let f: ReturnType<typeof bilanFixture>
 const realFetch = globalThis.fetch
@@ -25,10 +26,25 @@ afterEach(() => {
   f.sql.close()
   setSystemTime()
 })
-test('28 exact questions, 16 required, checkbox preserved', () => {
-  expect(bilanQuestions).toHaveLength(28)
-  expect(bilanQuestions.filter((q) => q.required)).toHaveLength(16)
-  expect(bilanQuestions[27].type).toBe('checkbox')
+test('26 questions without billing, 14 required, checkbox preserved', () => {
+  expect(bilanQuestions).toHaveLength(26)
+  expect(bilanQuestions.filter((q) => q.required)).toHaveLength(14)
+  expect(bilanQuestions[25].type).toBe('checkbox')
+  expect(bilanQuestions.some((q) => /factur/i.test(q.label))).toBe(false)
+})
+test('historical v1 billing answers remain readable in the private catalogue', async () => {
+  const source = {
+    schema: 'bilan-formateur-v1',
+    kind: 'bilan_formateur',
+    answers: [
+      { key: 'invoiceUrl', label: 'Facture — lien Google Drive', value: 'https://example.invalid/invoice' },
+      { key: 'invoiceAmount', label: 'Montant facturé (€)', value: '1000,00' },
+    ],
+  }
+  const entry = await bilanCatalogueEntry(f.db as any, {}, source)
+  expect(entry?.details).toContainEqual(['Facture — lien Google Drive', 'https://example.invalid/invoice'])
+  expect(entry?.details).toContainEqual(['Montant facturé (€)', '1000,00'])
+  expect(f.calls).toHaveLength(0)
 })
 test('journal then explicit unique mission and empty audited fields only', async () => {
   expect((await post()).status).toBe(200)
@@ -54,7 +70,7 @@ test('journal then explicit unique mission and empty audited fields only', async
   expect(f.missions[0].statut).toBe('En cours')
   expect(f.missions[0].bilan_recu).toBe(true)
   expect(f.missions[0].convention_signee).toBe(false)
-  expect(JSON.parse(f.sources[0].reponses).answers).toHaveLength(28)
+  expect(JSON.parse(f.sources[0].reponses).answers).toHaveLength(26)
 })
 test('replay and concurrent identical answer are single-source single-PATCH', async () => {
   await Promise.all([post(), post()])
@@ -179,7 +195,7 @@ test('catalogue explicitly partial, dossier correct, raw answers preserved', asy
   const entries = await listPublicForms({ runtime: { env: f.env } })
   expect(entries[0].state).toBe('Bilan — report partiel vérifié')
   expect(entries[0].participationId).toBe(31)
-  expect(entries[0].details).toHaveLength(29)
+  expect(entries[0].details).toHaveLength(27)
   expect(entries[0].details.find((d) => d[0].startsWith('Avez vous signé'))?.[1]).toBe('OUI')
 })
 test('new uncertain payload cannot displace mission claim', async () => {

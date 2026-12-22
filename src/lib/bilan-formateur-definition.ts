@@ -1,5 +1,5 @@
-// Exact visible source questions, choices and requirements read on 2026-10-01.
-export const bilanVersion = 'bilan-formateur-v1' as const
+// Source read on 2026-10-01; billing questions removed at Charlotte's request.
+export const bilanVersion = 'bilan-formateur-v2' as const
 export const bilanTitle = 'WISE-UP — 3. Questionnaire Bilan Formateur' as const
 export const bilanQuestions = [
   {
@@ -127,24 +127,6 @@ export const bilanQuestions = [
     type: 'url',
     choices: [],
     maxLength: 2000,
-  },
-  {
-    key: 'invoiceUrl',
-    label: 'Facture — lien Google Drive',
-    description: 'Déposez votre facture dans votre dossier Drive WISE-UP et collez le lien ici',
-    required: true,
-    type: 'url',
-    choices: [],
-    maxLength: 2000,
-  },
-  {
-    key: 'invoiceAmount',
-    label: 'Montant facturé (€)',
-    description: 'Montant en euros, sans symbole',
-    required: true,
-    type: 'text',
-    choices: [],
-    maxLength: 5000,
   },
   {
     key: 'quote',

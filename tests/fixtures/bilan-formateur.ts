@@ -44,11 +44,9 @@ export const bilanBody = () => ({
                     ? '2026-09-30'
                     : q.key === 'adultCount'
                       ? '12'
-                      : q.key === 'invoiceAmount'
-                        ? '1000,00'
-                        : q.type === 'url'
-                          ? 'https://example.invalid/document'
-                          : (q.choices[0] ?? 'Réponse fictive'),
+                      : q.type === 'url'
+                        ? 'https://example.invalid/document'
+                        : (q.choices[0] ?? 'Réponse fictive'),
     ]),
   ),
 })

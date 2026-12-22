@@ -1,6 +1,10 @@
 # Bilan formateur — questionnaire public et report prudent
 
-## Livré
+## Mise à jour — retrait de la facturation
+
+À la demande de Charlotte, la version `bilan-formateur-v2` retire « Facture — lien Google Drive » et « Montant facturé (€) », ainsi que la mention de facture dans l’introduction. Elle comporte 26 questions, dont 14 obligatoires. Les autres questions sont inchangées. Aucun champ de base ni ancienne réponse n’est supprimé : le catalogue continue de lire les réponses historiques intégrales, y compris les données de facturation de la version v1.
+
+## Livraison initiale (v1)
 
 - `/suivi/bilan-formateur`, lien public commun dans le catalogue interne.
 - `POST /api/questionnaires/bilan-formateur`, transport JSON/version, origine, limites, rate limit, capture durable et reprise.

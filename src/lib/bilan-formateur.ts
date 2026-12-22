@@ -49,7 +49,6 @@ export function parseBilan(value: unknown): BilanAnswers {
     !/^20\d{2}-20\d{2}$/.test(out.year) ||
     Number(out.year.slice(5)) !== Number(out.year.slice(0, 4)) + 1 ||
     !/^(0|[1-9]\d{0,4})$/.test(out.adultCount) ||
-    !/^\d{1,7}([.,]\d{1,2})?$/.test(out.invoiceAmount) ||
     out.end < out.start
   )
     throw invalid()

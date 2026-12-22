@@ -112,6 +112,8 @@ try {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(origin + '/suivi/bilan-formateur')
     await expect(page.locator('#bilan-formateur-form')).toBeVisible()
+    assert.equal(await page.locator('[name="invoiceUrl"], [name="invoiceAmount"]').count(), 0)
+    assert(!/factur/i.test(await page.locator('.of-panel').innerText()))
     assert.equal(await page.locator('#bilan-formateur-form input:checked').count(), 0)
     for (const q of bilanQuestions) {
       assert.equal(
@@ -128,6 +130,8 @@ try {
     measurements.push(size)
     if ([390, 1440].includes(width)) {
       await page.screenshot({ path: `${output}/bilan-${width}.png` })
+      await page.locator('[name="attendanceUrl"]').scrollIntoViewIfNeeded()
+      await page.screenshot({ path: `${output}/bilan-documents-${width}.png` })
       await page.locator('[name="contractReturned"]').first().scrollIntoViewIfNeeded()
       await page.screenshot({ path: `${output}/bilan-end-${width}.png` })
     }
@@ -171,7 +175,7 @@ try {
   const catalog = await (await render('/api/interne/formulaires', { authenticated: true })).json()
   assert.equal(catalog.publicResponses[0].participationId, 31)
   assert.equal(catalog.publicResponses[0].state, 'Bilan — report partiel vérifié')
-  assert.equal(catalog.publicResponses[0].details.length, 29)
+  assert.equal(catalog.publicResponses[0].details.length, 27)
   await page.goto(origin + '/interne/formulaires')
   await expect(page.locator('[data-public-form="bilan-formateur"] input')).toHaveValue(
     'https://euneos.fr/suivi/bilan-formateur',
@@ -207,7 +211,7 @@ try {
         businessPatches: fixture.calls.filter((c) => c.method === 'PATCH').length,
         network: 'All transports mocked, no production secrets',
         verified: [
-          '28 exact questions',
+          '26 questions without billing',
           'no preset answers/year/date',
           'own checkbox choices',
           'uncertain write replay read-only',
