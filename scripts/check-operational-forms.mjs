@@ -240,7 +240,7 @@ const server = Bun.serve({
       return Response.json(
         {
           url: `${url.origin}/suivi/${payload.kind === 'contact' ? 'fiche-contact' : payload.kind}?t=${'a'.repeat(64)}`,
-          expiresAt: '2026-12-22T10:00:00Z',
+          expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
         },
         { status: 201 },
       )
@@ -267,7 +267,7 @@ const origin = `http://127.0.0.1:${server.port}`
 fixture.dossiers[1].links = {
   contact: {
     url: `https://euneos.fr/suivi/fiche-contact?t=${'b'.repeat(64)}`,
-    expiresAt: '2026-12-22T10:00:00Z',
+    expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
   },
 }
 const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE_PATH })
